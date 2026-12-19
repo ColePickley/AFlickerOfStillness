@@ -4,34 +4,60 @@
 #include <stdlib.h>
 #include <string.h>
 
-void initWeapon(Weapon** weapon, const int weapon_id, const int entity_id, const int mag_count,
+static int getEntityId(int weapon_id);
+
+static bool setWeaponInfo(Weapon* weapon);
+
+/*
+ *----------------------------------------------------------------------------------------------------------------------
+ * Function Implementations
+ *----------------------------------------------------------------------------------------------------------------------
+ */
+
+bool initWeapon(Weapon** weapon, const int weapon_id, int entity_id, const int mag_count,
                 const int ammo_count) {
     *weapon = malloc(sizeof(Weapon));
     if (*weapon == NULL) {
-        perror("Error allocating memory for weapon");
-        return;
+        printf("Failed to allocate memory for Weapon.\n");
+        return false;
     }
     (*weapon)->weapon_id = weapon_id;
+    if (entity_id == -1) entity_id = getEntityId(weapon_id);
     if (entity_id == -1) {
-        (*weapon)->entity_id = getEntityId(weapon_id);
-    } else {
-        (*weapon)->entity_id = entity_id;
+        printf("Failed to initialize Weapon: Unable to locate a valid entity ID.\n");
+        free(*weapon);
+        *weapon = NULL;
+        return false;
     }
+    (*weapon)->entity_id = entity_id;
     (*weapon)->mag_count = mag_count;
     (*weapon)->ammo_count = ammo_count;
-    setWeaponInfo(*weapon);
+    if (!setWeaponInfo(*weapon)) {
+        printf("Failed to initialize Weapon: setWeaponInfo(...) failed\n");
+        free(*weapon);
+        *weapon = NULL;
+        return false;
+    }
     if (isPrimaryWeapon(*weapon) && mag_count == -1) {
         (*weapon)->mag_count = (*weapon)->default_mag_count;
         (*weapon)->ammo_count = (*weapon)->max_ammo_count;
     }
+    (*weapon)->last_attack_time = 0;
+    (*weapon)->last_reload_time = 0;
+    return true;
 }
 
 void destroyWeapon(Weapon** weapon) {
+    if (weapon == NULL || *weapon == NULL) {
+        printf("Failed to destroy Weapon: Weapon is NULL");
+        return;
+    }
     free(*weapon);
     *weapon = NULL;
 }
 
 bool isPrimaryWeapon(const Weapon* weapon) {
+    if (weapon == NULL) return false;
     if (weapon->type == WEAPON_MELEE) {
         return false;
     }
@@ -49,7 +75,7 @@ static int getEntityId(const int weapon_id) {
     int entity_id = -1;
     while (fgets(line, sizeof(line), file) != NULL && !id_found) {
         line[strcspn(line, "\r\n")] = '\0';
-        const char *token = strtok(line, ",");
+        const char* token = strtok(line, ",");
         int token_num = 0;
         while (token != NULL) {
             char* end_token;
@@ -67,14 +93,15 @@ static int getEntityId(const int weapon_id) {
         }
     }
     fclose(file);
+    if (!id_found) return -1;
     return entity_id;
 }
 
-static void setWeaponInfo(Weapon* weapon) {
+static bool setWeaponInfo(Weapon* weapon) {
     FILE *file = fopen("game_data/weapon_info/weapon_info.csv", "r");
     if (file == NULL) {
         perror("Error opening file");
-        return;
+        return false;
     }
     char line[500];
     bool id_found = false;
@@ -134,4 +161,5 @@ static void setWeaponInfo(Weapon* weapon) {
         }
     }
     fclose(file);
+    return true;
 }

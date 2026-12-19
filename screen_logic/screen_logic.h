@@ -15,6 +15,7 @@ typedef struct {
     const UserData* user_data;
     SDL_Renderer* renderer;
     SDL_AtomicInt is_done;
+    bool screen_change_successful;
 } ThreadLoadingData;
 
 struct ScreenData {
@@ -26,6 +27,7 @@ struct ScreenData {
     SettingsScreen* settings_screen;
     DeathScreen* death_screen;
     bool do_exit_animation;
+    bool do_settings_exit_animation;
     bool is_loading_game;
 
     bool is_loading_in_background;
@@ -33,19 +35,15 @@ struct ScreenData {
     SDL_Thread* bg_thread;
 };
 
-void initScreenData(ScreenData** screen_data, SDL_Renderer* renderer, const UserData* user_data);
+bool initScreenData(ScreenData** screen_data, SDL_Renderer* renderer, const UserData* user_data);
 
 void destroyScreenData(ScreenData** screen_data);
-
-void loadScreenTextures(ScreenData* screen_data, SDL_Renderer* renderer, SDL_Window* window, const GameData* game_data);
-
-static int asyncScreenChange(void* data);
 
 void changeScreen(ScreenData* screen_data, ScreenChange screen_change, SDL_Renderer* renderer, GameData* game_data,
     const UserData* user_data, SDL_Window* window);
 
 void paintScreen(ScreenChange screen_change, bool is_recursive, ScreenData* screen_data, SDL_Renderer* renderer,
-    GameData* game_data, const UserData* user_data, SDL_Window* window);
+    GameData* game_data, const UserData* user_data, SDL_Window* window, bool* program_running);
 
 /*
  *----------------------------------------------------------------------------------------------------------------------
@@ -53,7 +51,7 @@ void paintScreen(ScreenChange screen_change, bool is_recursive, ScreenData* scre
  *----------------------------------------------------------------------------------------------------------------------
  */
 
-void mousePressed(const ScreenData* screen_data, SDL_FPoint pt, GameData* game_data);
+void mousePressed(const ScreenData* screen_data, SDL_FPoint pt, const GameData* game_data);
 
 void mouseReleased(ScreenData* screen_data, SDL_FPoint pt, SDL_Renderer* renderer, bool* program_running,
     GameData** game_data, UserData* user_data, SDL_Window* window);

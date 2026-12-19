@@ -12,17 +12,7 @@ int getLevelIndex(uint8_t save_index);
 
 void setSaveText(char* save_text, size_t save_text_size, uint8_t save_index);
 
-static void setSaveMapGrid(GameData* game_data, char line[500], int line_num, int* file_section);
-
-static void dequeHitCheckpoints(GameData* game_data, char line[500], int* file_section);
-
-static void setSaveEntities(GameData* game_data, char line[500], int* file_section);
-
-static void setSavePlayer(GameData* game_data, char line[500], int* file_section);
-
 void writeSave(const GameData* game_data);
-
-static void setNewSaveText(char* save_text, size_t save_text_size);
 
 void deleteSave(uint8_t save_index);
 

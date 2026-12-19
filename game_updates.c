@@ -1,8 +1,24 @@
 #include "game_updates.h"
 
 #include <math.h>
+#include <stdio.h>
+
 #include "astar.h"
 #include "file_handling/save_handling.h"
+
+static void updatePlayer(GameData* game_data);
+
+static void checkpointCheck(GameData* game_data, SDL_Window* window);
+
+static void collisionCheck(GameData* game_data);
+
+static void updateEntities(GameData* game_data);
+
+/*
+ *----------------------------------------------------------------------------------------------------------------------
+ * Function Implementations
+ *----------------------------------------------------------------------------------------------------------------------
+ */
 
 ScreenChange updateGame(GameData* game_data, SDL_Window* window) {
     updatePlayer(game_data);
@@ -18,7 +34,7 @@ ScreenChange updateGame(GameData* game_data, SDL_Window* window) {
     return screen_change;
 }
 
-void updatePlayer(GameData* game_data) {
+static void updatePlayer(GameData* game_data) {
     if (game_data->player->last_update_time == 0) {
         game_data->player->last_update_time = SDL_GetTicks();
     }
@@ -51,7 +67,7 @@ void updatePlayer(GameData* game_data) {
     }
 }
 
-void checkpointCheck(GameData* game_data, SDL_Window* window) {
+static void checkpointCheck(GameData* game_data, SDL_Window* window) {
     const SDL_Point player_pos = {
         .x = (int) game_data->player->x / GRID_SIZE,
         .y = (int) game_data->player->y / GRID_SIZE
@@ -59,8 +75,8 @@ void checkpointCheck(GameData* game_data, SDL_Window* window) {
     if (game_data->map_grid[player_pos.y][player_pos.x] == CELL_CHECKPOINT &&
             !game_data->player->force_checkpoint_inactive) {
         bool new_checkpoint = true;
-        if (game_data->current_checkpoint != NULL && game_data->current_checkpoint->x != player_pos.x &&
-                game_data->current_checkpoint->y != player_pos.y) {
+        if (game_data->current_checkpoint != NULL && (game_data->current_checkpoint->x != player_pos.x ||
+                game_data->current_checkpoint->y != player_pos.y)) {
             for (int i = 0; i < game_data->num_hit_checkpoints; i++) {
                 if (game_data->hit_checkpoints[i].x == player_pos.x &&
                         game_data->hit_checkpoints[i].y == player_pos.y) {
@@ -75,6 +91,7 @@ void checkpointCheck(GameData* game_data, SDL_Window* window) {
             }
         }
         if (new_checkpoint) {
+            game_data->num_hit_checkpoints++;
             writeSave(game_data);
             game_data->player->checkpoint_active = true;
             if (game_data->last_checkpoint != NULL) {
@@ -84,11 +101,14 @@ void checkpointCheck(GameData* game_data, SDL_Window* window) {
                 game_data->last_checkpoint = game_data->current_checkpoint;
             }
             game_data->current_checkpoint = dequeueCheckpoint(game_data->checkpoint_queue);
+            if (game_data->current_checkpoint == NULL) {
+                printf("Error: checkpoint queue is empty\n");
+                return;
+            }
             game_data->hit_checkpoints[game_data->num_hit_checkpoints] = (SDL_Point) {
                 .x = game_data->current_checkpoint->x,
                 .y = game_data->current_checkpoint->y
             };
-            game_data->num_hit_checkpoints++;
             if (!SDL_SetWindowRelativeMouseMode(window, false)) {
                 SDL_Log("Could not enable relative mouse mode: %s", SDL_GetError());
             }
@@ -102,7 +122,7 @@ void checkpointCheck(GameData* game_data, SDL_Window* window) {
     }
 }
 
-void collisionCheck(GameData* game_data) {
+static void collisionCheck(GameData* game_data) {
     /*
      * Check player-entity collisions
      */
@@ -137,7 +157,7 @@ void collisionCheck(GameData* game_data) {
     }
 }
 
-void updateEntities(GameData* game_data) {
+static void updateEntities(GameData* game_data) {
     /*
      * move entities
      */
@@ -161,27 +181,45 @@ void updateEntities(GameData* game_data) {
     }
 
     /*
+     * melee enemy attack
+     */
+
+    for (int j = 0; j < game_data->num_entities; j++) {
+        Entity* entity = game_data->entities[j];
+        if (entity->subtype_id != ENTITY_SUBTYPE_ENEMY_MELEE &&
+                entity->subtype_id != ENTITY_SUBTYPE_ENEMY_MELEE_AND_PROJECTILE) {
+            continue;
+        }
+        const double distance = hypot(entity->x - game_data->player->x, entity->y - game_data->player->y);
+        if (distance > entity->melee_range) continue;
+        game_data->player->health -= enemyMeleeAttack(entity);
+    }
+
+    /*
      * ranged enemy attack
      */
 
     for (int j = 0; j < game_data->num_entities; j++) {
-        if (game_data->entities[j]->subtype_id != ENTITY_SUBTYPE_ENEMY_MELEE_AND_PROJECTILE &&
-                game_data->entities[j]->subtype_id != ENTITY_SUBTYPE_ENEMY_PROJECTILE) {
+        Entity* entity = game_data->entities[j];
+        if (entity->subtype_id != ENTITY_SUBTYPE_ENEMY_MELEE_AND_PROJECTILE &&
+                entity->subtype_id != ENTITY_SUBTYPE_ENEMY_PROJECTILE) {
             continue;
         }
-        const uint64_t time_elapsed = SDL_GetTicks() - game_data->entities[j]->last_ranged_attack_time;
-        if (time_elapsed > game_data->entities[j]->projectile_cool_down) {
-            game_data->entities[j]->last_ranged_attack_time = SDL_GetTicks();
-            const double vectX = game_data->entities[j]->x - game_data->player->x;
-            const double vectY = (game_data->entities[j]->y - game_data->player->y) * -1.0;
+        const double distance = hypot(entity->x - game_data->player->x, entity->y - game_data->player->y);
+        if (distance > entity->projectile_range) continue;
+        const uint64_t time_elapsed = SDL_GetTicks() - entity->last_ranged_attack_time;
+        if (time_elapsed > entity->projectile_cool_down) {
+            entity->last_ranged_attack_time = SDL_GetTicks();
+            const double vectX = entity->x - game_data->player->x;
+            const double vectY = (entity->y - game_data->player->y) * -1.0;
             const double rotation = atan2(vectY, vectX) - PI / 2.0;
-            const double x = game_data->entities[j]->x + sin(rotation) * 20;
-            const double y = game_data->entities[j]->y + cos(rotation) * 20;
-            Entity* entity;
-            initDefaultEntity(&entity, game_data->entities[j]->projectile_index, x, y);
-            entity->x_direction = sin(rotation);
-            entity->y_direction = cos(rotation);
-            addEntity(game_data, entity);
+            const double x = entity->x + sin(rotation) * 20;
+            const double y = entity->y + cos(rotation) * 20;
+            Entity* new_entity;
+            initDefaultEntity(&new_entity, entity->projectile_index, x, y);
+            new_entity->x_direction = sin(rotation);
+            new_entity->y_direction = cos(rotation);
+            addEntity(game_data, new_entity);
             game_data->entities[j]->last_ranged_attack_time = SDL_GetTicks();
         }
     }

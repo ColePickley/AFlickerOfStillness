@@ -22,7 +22,7 @@ typedef struct {
 
 typedef struct {
     uint8_t level_index, save_index;
-    uint8_t num_map_rows, num_map_cols;
+    uint16_t num_map_rows, num_map_cols;
     uint8_t num_hit_checkpoints;
     int map_grid[MAX_MAP_SIZE][MAX_MAP_SIZE];
     int chunk_grid[MAX_MAP_SIZE][MAX_MAP_SIZE];
@@ -37,17 +37,17 @@ typedef struct {
     Player* player;
 }GameData;
 
-void initGameData(GameData** game_data);
+bool initGameData(GameData** game_data);
 
 void destroyGameData(GameData** game_data);
 
-void initUserData(UserData** user_data);
+bool initUserData(UserData** user_data);
 
 void resetUserData(UserData* user_data);
 
 void destroyUserData(UserData** user_data);
 
-void addEntity(GameData* game_data, Entity* entity);
+bool addEntity(GameData* game_data, Entity* entity);
 
 void removeEntity(GameData* game_data, int entity_index);
 
@@ -60,7 +60,7 @@ void resetEntityClocks(const GameData* game_data);
  */
 
 // returns true if an entity is picked up
-bool collectAmmo(const GameData* game_data, int entity_index);
+bool collectAmmo(GameData* game_data, int entity_index);
 
 // returns true if an entity is picked up
 bool collectHealth(GameData* game_data, int entity_index);

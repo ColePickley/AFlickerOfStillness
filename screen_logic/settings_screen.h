@@ -35,11 +35,10 @@ typedef struct {
     Button* save_button;
     uint64_t last_paint_time;
     bool do_entrance_animation;
-    bool do_exit_animation;
     ScreenChange prev_screen_change;
 }SettingsScreen;
 
-void initSettingsScreen(SettingsScreen** settings_screen, const UserData* user_data, ScreenChange prev_screen);
+bool initSettingsScreen(SettingsScreen** settings_screen, const UserData* user_data, ScreenChange prev_screen);
 
 void setSettingsScreenTextures(const SettingsScreen* settings_screen, SDL_Renderer* renderer);
 
@@ -47,7 +46,7 @@ void resetSettingsScreen(SettingsScreen* settings_screen, const UserData* user_d
 
 void destroySettingsScreen(SettingsScreen** settings_screen);
 
-ScreenChange paintSettingsScreen(SettingsScreen* settings_screen, SDL_Renderer* renderer);
+ScreenChange paintSettingsScreen(SettingsScreen* settings_screen, SDL_Renderer* renderer, bool* do_exit_animation);
 
 /*
  *----------------------------------------------------------------------------------------------------------------------
@@ -60,22 +59,8 @@ void settingsScreenMousePressed(const SettingsScreen* settings_screen, SDL_FPoin
 ScreenChange settingsScreenMouseReleased(SettingsScreen* settings_screen, SDL_FPoint mouse_pos, UserData* user_data,
     SDL_Window* window);
 
-void settingsScreenMouseDragged(SettingsScreen* settings_screen, SDL_FPoint mouse_pos, UserData* user_data);
+void settingsScreenMouseDragged(const SettingsScreen* settings_screen, SDL_FPoint mouse_pos, UserData* user_data);
 
 void settingsScreenMouseMoved(SettingsScreen* settings_screen, SDL_FPoint mouse_pos);
-
-/*
- *----------------------------------------------------------------------------------------------------------------------
- * Helper Functions
- *----------------------------------------------------------------------------------------------------------------------
- */
-
-static void setSettingsScreenSurfaces(const SettingsScreen* settings_screen);
-
-static void setSettingsScreenLabels(SettingsScreen* settings_screen, const UserData* user_data);
-
-static void setSettingsScreenButtons(SettingsScreen* settings_screen, const UserData* user_data);
-
-static void setSettingsScreenRects(SettingsScreen* settings_screen);
 
 #endif //AFLICKEROFSTILLNESS_SETTINGS_SCREEN_H

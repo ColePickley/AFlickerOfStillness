@@ -21,7 +21,7 @@ bool initCheckpointPainter() {
         .border_color = (SDL_Color) {.r = 255, .g = 255, .b = 255, .a = 255}
     };
     LabelTextData page_text_data;
-    initDefaultLabelTextData(&page_text_data);
+    setDefaultLabelTextData(&page_text_data);
     initLabel(&page_label, page_rect, (SDL_Color) {.r = 0, .g = 0, .b = 0, .a = 100}, page_style_data, page_text_data);
 
     const LabelStyleData style_data = {
@@ -45,7 +45,7 @@ bool initCheckpointPainter() {
         .h = 50.0f
     };
     LabelTextData back_text_data;
-    initLabelTextData(&back_text_data, "Back", FONT_PIXELOID, 30.0f, 0.0f,
+    setLabelTextData(&back_text_data, "Back", FONT_PIXELOID, 30.0f, 0.0f,
         0.0f,0.0f, ALIGN_CENTER, ALIGN_CENTER,
         (SDL_Color) {.r = 255, .g = 255, .b = 255, .a = 255});
     Label* back_label;
@@ -59,7 +59,7 @@ bool initCheckpointPainter() {
         .h = 50.0f
     };
     LabelTextData next_text_data;
-    initLabelTextData(&next_text_data, "Next", FONT_PIXELOID, 30.0f, 0.0f,
+    setLabelTextData(&next_text_data, "Next", FONT_PIXELOID, 30.0f, 0.0f,
         0.0f,0.0f, ALIGN_CENTER, ALIGN_CENTER,
         (SDL_Color) {.r = 255, .g = 255, .b = 255, .a = 255});
     Label* next_label;
@@ -73,7 +73,7 @@ bool initCheckpointPainter() {
         .h = 50.0f
     };
     LabelTextData done_text_data;
-    initLabelTextData(&done_text_data, "Done", FONT_PIXELOID, 30.0f, 0.0f,
+    setLabelTextData(&done_text_data, "Done", FONT_PIXELOID, 30.0f, 0.0f,
         0.0f,0.0f, ALIGN_CENTER, ALIGN_CENTER,
         (SDL_Color) {.r = 255, .g = 255, .b = 255, .a = 255});
     Label* done_label;

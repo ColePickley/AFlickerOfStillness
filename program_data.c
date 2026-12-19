@@ -5,11 +5,11 @@
 #include <math.h>
 #include "functions.h"
 
-void initGameData(GameData** game_data) {
+bool initGameData(GameData** game_data) {
     *game_data = malloc(sizeof(GameData));
     if (*game_data == NULL) {
         printf("Failed to allocate game data.\n");
-        return;
+        return false;
     }
     (*game_data)->level_index = 0;
     (*game_data)->save_index = 0;
@@ -29,16 +29,22 @@ void initGameData(GameData** game_data) {
     for (int i = 0; i < MAX_NUM_ENTITIES; i++) {
         (*game_data)->entities[i] = NULL;
     }
-    CheckpointQueue* checkpoint_queue;
-    initCheckpointQueue(&checkpoint_queue);
-    (*game_data)->checkpoint_queue = checkpoint_queue;
+    (*game_data)->checkpoint_queue = NULL;
+    if (!initCheckpointQueue(&(*game_data)->checkpoint_queue)) {
+        printf("Failed to initialize GameData: CheckpointQueue initialization failed\n");
+        free(*game_data);
+        *game_data = NULL;
+        return false;
+    }
     (*game_data)->current_checkpoint = NULL;
     (*game_data)->last_checkpoint = NULL;
     (*game_data)->player = NULL;
+    (*game_data)->sky_texture_index = 0;
+    return true;
 }
 
 void destroyGameData(GameData** game_data) {
-    if (*game_data == NULL) return;
+    if (game_data == NULL || *game_data == NULL) return;
     destroyCheckpointQueue(&(*game_data)->checkpoint_queue);
     if ((*game_data)->player != NULL) {
         destroyPlayer(&(*game_data)->player);
@@ -46,20 +52,27 @@ void destroyGameData(GameData** game_data) {
     for (int i = 0; i < (*game_data)->num_entities; i++) {
         destroyEntity(&(*game_data)->entities[i]);
     }
+    if ((*game_data)->current_checkpoint != NULL) {
+        destroyCheckpoint(&(*game_data)->current_checkpoint);
+    }
+    if ((*game_data)->last_checkpoint != NULL) {
+        destroyCheckpoint(&(*game_data)->last_checkpoint);
+    }
     free(*game_data);
     *game_data = NULL;
 }
 
-void initUserData(UserData** user_data) {
+bool initUserData(UserData** user_data) {
     *user_data = malloc(sizeof(UserData));
     if (*user_data == NULL) {
         printf("Failed to allocate user data.\n");
-        return;
+        return false;
     }
     (*user_data)->frame_rate_cap = 60;
     (*user_data)->fullscreen = false;
     (*user_data)->graphics_quality = GRAPHICS_QUALITY_LOW;
     (*user_data)->sensitivity = 50;
+    return true;
 }
 
 void resetUserData(UserData* user_data) {
@@ -70,17 +83,19 @@ void resetUserData(UserData* user_data) {
 }
 
 void destroyUserData(UserData** user_data) {
-    if (*user_data == NULL) return;
+    if (user_data == NULL || *user_data == NULL) return;
     free(*user_data);
     *user_data = NULL;
 }
 
-void addEntity(GameData* game_data, Entity* entity) {
+bool addEntity(GameData* game_data, Entity* entity) {
     if (game_data->num_entities >= MAX_NUM_ENTITIES) {
-        return;
+        printf("Error adding entity: Entity array is full.\n");
+        return false;
     }
     game_data->num_entities++;
     game_data->entities[game_data->num_entities - 1] = entity;
+    return true;
 }
 
 void removeEntity(GameData* game_data, const int entity_index) {
@@ -110,14 +125,17 @@ void resetEntityClocks(const GameData* game_data) {
  *----------------------------------------------------------------------------------------------------------------------
  */
 
-bool collectAmmo(const GameData* game_data, const int entity_index) {
-    if (game_data->player->primary_weapon == NULL) return false;
-    if (game_data->player->primary_weapon->mag_count == game_data->player->primary_weapon->max_mag_count) return false;
-    if (game_data->entities[entity_index]->ammo_type == game_data->player->primary_weapon->ammo_type) {
-        game_data->player->primary_weapon->mag_count += game_data->entities[entity_index]->mag_amount;
-        game_data->player->primary_weapon->mag_count =
-            min(game_data->player->primary_weapon->max_mag_count,
-            game_data->player->primary_weapon->mag_count);
+bool collectAmmo(GameData* game_data, const int entity_index) {
+    Weapon* weapon = game_data->player->primary_weapon;
+    const Entity* pickup_entity = game_data->entities[entity_index];
+    if (weapon == NULL) return false;
+    if (weapon->mag_count >= weapon->max_mag_count) return false;
+
+    if (pickup_entity->ammo_type == weapon->ammo_type) {
+        weapon->mag_count += pickup_entity->mag_amount;
+        if (weapon->mag_count > weapon->max_mag_count)
+            weapon->mag_count = weapon->max_mag_count;
+        removeEntity(game_data, entity_index);
         return true;
     }
     return false;
@@ -125,10 +143,10 @@ bool collectAmmo(const GameData* game_data, const int entity_index) {
 
 bool collectWeapon(GameData* game_data, const int entity_index) {
     if (!game_data->player->pickup_enabled) return false;
+    const Entity* pickup_entity = game_data->entities[entity_index];
     Weapon* new_weapon;
-    initWeapon(&new_weapon, game_data->entities[entity_index]->weapon_index,
-        game_data->entities[entity_index]->texture_id, game_data->entities[entity_index]->mag_count,
-        game_data->entities[entity_index]->ammo_count);
+    initWeapon(&new_weapon, pickup_entity->weapon_index, pickup_entity->texture_id,
+        pickup_entity->mag_count, pickup_entity->ammo_count);
     Weapon* old_weapon;
     if (isPrimaryWeapon(new_weapon)) {
         old_weapon = game_data->player->primary_weapon;
@@ -139,13 +157,13 @@ bool collectWeapon(GameData* game_data, const int entity_index) {
     }
     if (old_weapon != NULL) {
         Entity* new_entity;
-        initDefaultEntity(&new_entity, old_weapon->entity_id, game_data->entities[entity_index]->x,
-            game_data->entities[entity_index]->y);
+        initDefaultEntity(&new_entity, old_weapon->entity_id, pickup_entity->x, pickup_entity->y);
         new_entity->mag_count = old_weapon->mag_count;
         new_entity->ammo_count = old_weapon->ammo_count;
-        addEntity(game_data, new_entity);
+        if (!addEntity(game_data, new_entity)) destroyEntity(&new_entity);
         game_data->player->pickup_enabled = false;
     }
+    destroyWeapon(&old_weapon);
     removeEntity(game_data, entity_index);
     return true;
 }
@@ -161,10 +179,11 @@ bool collectHealth(GameData* game_data, const int entity_index) {
 }
 
 void collectKey(GameData* game_data, const int entity_index) {
+    const Entity* pickup_entity = game_data->entities[entity_index];
     if (game_data->player->num_keys < MAX_NUM_KEYS) {
-        const int entity_id = game_data->entities[entity_index]->texture_id;
-        const int grid_y = (int) (game_data->entities[entity_index]->y / 64);
-        const int grid_x = (int) (game_data->entities[entity_index]->x / 64);
+        const int entity_id = pickup_entity->texture_id;
+        const int grid_y = (int) (pickup_entity->y / 64);
+        const int grid_x = (int) (pickup_entity->x / 64);
         const int chunk = game_data->chunk_grid[grid_y][grid_x];
         Key* new_key;
         initKey(&new_key, entity_id, chunk);
@@ -181,12 +200,15 @@ void collectKey(GameData* game_data, const int entity_index) {
  */
 
 bool playerEntityCollisionCheck(GameData* game_data, const int entity_index) {
-    const bool is_collision = fabs(game_data->entities[entity_index]->x - game_data->player->x) < 10 &&
-        fabs(game_data->entities[entity_index]->y - game_data->player->y) < 10;
+    Entity* entity = game_data->entities[entity_index];
+    Player* player = game_data->player;
+    const bool is_collision = fabs(entity->x - player->x) < 10 && fabs(entity->y - player->y) < 10;
     if (!is_collision) return false;
     switch (game_data->entities[entity_index]->subtype_id) {
         case ENTITY_SUBTYPE_AESTHETIC:
+        case ENTITY_SUBTYPE_ENEMY_MELEE:
         case ENTITY_SUBTYPE_ENEMY_PROJECTILE:
+        case ENTITY_SUBTYPE_ENEMY_MELEE_AND_PROJECTILE:
             return false;
         case ENTITY_SUBTYPE_COLLECTABLE_AMMO:
             return collectAmmo(game_data, entity_index);
@@ -197,13 +219,9 @@ bool playerEntityCollisionCheck(GameData* game_data, const int entity_index) {
         case ENTITY_SUBTYPE_COLLECTABLE_KEY:
             collectKey(game_data, entity_index);
             return true;
-        case ENTITY_SUBTYPE_ENEMY_MELEE:
-        case ENTITY_SUBTYPE_ENEMY_MELEE_AND_PROJECTILE:
-            game_data->player->health -= enemyMeleeAttack(game_data->entities[entity_index]);
-            return false;
         case ENTITY_SUBTYPE_PROJECTILE:
-            if (!game_data->entities[entity_index]->is_friendly) {
-                game_data->player->health -= game_data->entities[entity_index]->projectile_damage;
+            if (!entity->is_friendly) {
+                player->health -= entity->projectile_damage;
                 removeEntity(game_data, entity_index);
                 return true;
             }
@@ -214,17 +232,17 @@ bool playerEntityCollisionCheck(GameData* game_data, const int entity_index) {
 }
 
 bool entityEntityCollisionCheck(GameData* game_data, const int entity_index1, const int entity_index2) {
-    const double max_collision_distance =
-        (game_data->entities[entity_index1]->scale + game_data->entities[entity_index2]->scale) / 8.0;
-    const double x_distance = fabs(game_data->entities[entity_index2]->x - game_data->entities[entity_index1]->x);
-    const double y_distance = fabs(game_data->entities[entity_index2]->y - game_data->entities[entity_index1]->y);
+    const Entity* entity1 = game_data->entities[entity_index1];
+    Entity* entity2 = game_data->entities[entity_index2];
+    const double max_collision_distance = (entity1->scale + entity2->scale) / 8.0;
+    const double x_distance = fabs(entity2->x - entity1->x);
+    const double y_distance = fabs(entity2->y - entity1->y);
     const bool is_collision = x_distance <= max_collision_distance && y_distance <= max_collision_distance;
     if (!is_collision) return false;
-    const int type1 = getEntityType(game_data->entities[entity_index1]);
-    const int type2 = getEntityType(game_data->entities[entity_index2]);
-    if (type1 == ENTITY_TYPE_PROJECTILE && type2 == ENTITY_TYPE_ENEMY &&
-            game_data->entities[entity_index1]->is_friendly) {
-        game_data->entities[entity_index2]->health -= game_data->entities[entity_index1]->projectile_damage;
+    const int type1 = getEntityType(entity1);
+    const int type2 = getEntityType(entity2);
+    if (type1 == ENTITY_TYPE_PROJECTILE && type2 == ENTITY_TYPE_ENEMY && entity1->is_friendly) {
+        entity2->health -= entity1->projectile_damage;
         removeEntity(game_data, entity_index1);
         return true;
     }

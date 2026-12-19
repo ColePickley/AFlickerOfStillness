@@ -266,6 +266,9 @@ void paintText(SDL_Renderer* renderer, const char* text, const SDL_FPoint p, con
         const int glyph_h = c_y2 - c_y1;
         if (glyph_w > 0 && glyph_h > 0) {
             uint8_t* bitmap = malloc(glyph_w * glyph_h);
+            if (bitmap == NULL) {
+                return;
+            }
             if (font == FONT_KLARISSA) {
                 stbtt_MakeCodepointBitmap(&g_font_klarissa, bitmap, glyph_w, glyph_h, glyph_w, scale,
                     scale, text[i]);

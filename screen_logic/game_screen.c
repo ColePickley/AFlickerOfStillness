@@ -1,6 +1,7 @@
 #include "game_screen.h"
 
 #include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <SDL3_image/SDL_image.h>
 
@@ -11,16 +12,120 @@
 #include "../program_data.h"
 #include "../ray_calculator.h"
 
-void initGameScreen(GameScreen** game_screen, GameData* game_data) {
+/*
+ *----------------------------------------------------------------------------------------------------------------------
+ * Static Painting Function Declarations
+ *----------------------------------------------------------------------------------------------------------------------
+ */
+
+static void drawSky(const GameScreen* game_screen, SDL_Renderer* renderer, const GameData* game_data);
+
+static void setViewBobState(GameScreen* game_screen, const Player* player);
+
+static void drawCeilingLine(const GameScreen* game_screen, SDL_Renderer* renderer, const GameData* game_data,
+    int vert_res, int ray_num, int start_y, double angle, double pre_adjustment);
+
+static void drawFloorLine(const GameScreen* game_screen, SDL_Renderer* renderer, const GameData* game_data,
+    int vert_res, int ray_num, float line_length, int start_y, double angle, double pre_adjustment);
+
+static void drawWallLine(const GameScreen* game_screen, SDL_Renderer* renderer, const GameData* game_data,
+    double angle, Ray ray, float line_length, int x, int y);
+
+static void drawEntities(const GameScreen* game_screen, SDL_Renderer* renderer, GameData* game_data);
+
+/*
+ *----------------------------------------------------------------------------------------------------------------------
+ * Static Helper Function Declarations
+ *----------------------------------------------------------------------------------------------------------------------
+ */
+
+static void setSurfacePixelColor(const SDL_Surface* surface, int x, int y, SDL_Color* out_color);
+
+static void setEntityVectors(const GameData* game_data);
+
+static void quickSortEntities(Entity* entities[MAX_NUM_ENTITIES], int low, int high);
+
+static double getEntityAngle(const Entity* entity, double player_vect_x, double player_vect_y);
+
+static int getTextureSide(double angle, Ray ray);
+
+static SDL_Texture* getWallTexture(const GameScreen* game_screen, const GameData* game_data, double angle, Ray ray,
+    int side);
+
+static int getWallTextureIndexX(const GameData* game_data, double angle, Ray ray);
+
+static int getWallTextureIndexY(const GameData* game_data, double angle, Ray ray);
+
+static int getFloorX(const GameData* game_data, double angle, double post_adjustment);
+
+static int getFloorY(const GameData* game_data, double angle, double post_adjustment);
+
+static double getRayAngle(double ray_degree, double player_rotation);
+
+/*
+ *----------------------------------------------------------------------------------------------------------------------
+ * Static Surface Loading Function Declarations
+ *----------------------------------------------------------------------------------------------------------------------
+ */
+
+static int setMapSurfaces(GameScreen* game_screen);
+
+static int setEntitySurfaces(GameScreen* game_screen);
+
+static bool setSkySurface(GameScreen* game_screen, int sky_texture_index);
+
+/*
+ *----------------------------------------------------------------------------------------------------------------------
+ * Function Implementations
+ *----------------------------------------------------------------------------------------------------------------------
+ */
+
+bool initGameScreen(GameScreen** game_screen, GameData* game_data) {
     *game_screen = malloc(sizeof(GameScreen));
+    if (*game_screen == NULL) {
+        printf("Failed to allocate Game Screen\n");
+        return false;
+    }
     (*game_screen)->bob_down = false;
     (*game_screen)->last_paint_time = 0;
+
+    for (int i = 0; i < MAX_NUM_MAP_TEXTURES; i++) {
+        (*game_screen)->map_surfaces[i] = NULL;
+        (*game_screen)->map_textures[i] = NULL;
+    }
+    for (int i = 0; i < MAX_NUM_ENTITY_TEXTURES; i++) {
+        (*game_screen)->entity_surfaces[i] = NULL;
+        (*game_screen)->entity_textures[i] = NULL;
+    }
+    (*game_screen)->sky_surface = NULL;
+    (*game_screen)->sky_texture = NULL;
+
     (*game_screen)->num_map_textures = setMapSurfaces(*game_screen);
+    if ((*game_screen)->num_map_textures == 0) {
+        printf("Failed to set map surfaces\n");
+        destroyGameScreen(game_screen);
+        return false;
+    }
     (*game_screen)->num_entity_textures = setEntitySurfaces(*game_screen);
+    if ((*game_screen)->num_entity_textures == 0) {
+        printf("Failed to set entity surfaces\n");
+        destroyGameScreen(game_screen);
+        return false;
+    }
     (*game_screen)->view_bob_state = MAX_WALKING_VIEW_BOB / 2.0f;
-    setSkySurface(*game_screen, game_data->sky_texture_index);
-    initPlayerUIPainter(&(*game_screen)->ui_painter, game_data);
+    if (!setSkySurface(*game_screen, game_data->sky_texture_index)) {
+        printf("Failed to set sky surface\n");
+        destroyGameScreen(game_screen);
+        return false;
+    }
+    if (!initPlayerUIPainter(&(*game_screen)->ui_painter, game_data)) {
+        printf("Failed to initialize player UI painter\n");
+        (*game_screen)->ui_painter = NULL;
+        destroyGameScreen(game_screen);
+        return false;
+    }
     initCheckpointPainter();
+    return true;
 }
 
 void setGameScreenTextures(GameScreen* game_screen, SDL_Renderer* renderer) {
@@ -52,21 +157,41 @@ void setGameScreenTextures(GameScreen* game_screen, SDL_Renderer* renderer) {
     SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
     SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
     SDL_DestroySurface(game_screen->sky_surface);
+    game_screen->sky_surface = NULL;
     game_screen->sky_texture = texture;
     setPlayerUIPainterTextures(game_screen->ui_painter, renderer);
 }
 
 void destroyGameScreen(GameScreen** game_screen) {
     if (*game_screen == NULL) return;
-    for (int i = 0; i < (*game_screen)->num_map_textures; i++) {
-        SDL_DestroyTexture((*game_screen)->map_textures[i]);
-        SDL_DestroySurface((*game_screen)->map_surfaces[i]);
+    for (int i = 0; i < MAX_NUM_MAP_TEXTURES; i++) {
+        if ((*game_screen)->map_textures[i] != NULL) {
+            SDL_DestroyTexture((*game_screen)->map_textures[i]);
+            (*game_screen)->map_textures[i] = NULL;
+        }
+        if ((*game_screen)->map_surfaces[i] != NULL) {
+            SDL_DestroySurface((*game_screen)->map_surfaces[i]);
+            (*game_screen)->map_surfaces[i] = NULL;
+        }
     }
-    for (int i = 0; i < (*game_screen)->num_entity_textures; i++) {
-        SDL_DestroyTexture((*game_screen)->entity_textures[i]);
-        SDL_DestroySurface((*game_screen)->entity_surfaces[i]);
+    for (int i = 0; i < MAX_NUM_ENTITY_TEXTURES; i++) {
+        if ((*game_screen)->entity_textures[i] != NULL) {
+            SDL_DestroyTexture((*game_screen)->entity_textures[i]);
+            (*game_screen)->entity_textures[i] = NULL;
+        }
+        if ((*game_screen)->entity_surfaces[i] != NULL) {
+            SDL_DestroySurface((*game_screen)->entity_surfaces[i]);
+            (*game_screen)->entity_surfaces[i] = NULL;
+        }
     }
-    SDL_DestroyTexture((*game_screen)->sky_texture);
+    if ((*game_screen)->sky_texture != NULL) {
+        SDL_DestroyTexture((*game_screen)->sky_texture);
+        (*game_screen)->sky_texture = NULL;
+    }
+    if ((*game_screen)->sky_surface != NULL) {
+        SDL_DestroySurface((*game_screen)->sky_surface);
+        (*game_screen)->sky_surface = NULL;
+    }
     destroyPlayerUIPainter(&(*game_screen)->ui_painter);
     destroyCheckpointPainter();
     free(*game_screen);
@@ -577,7 +702,7 @@ static int setMapSurfaces(GameScreen* game_screen) {
     const char* base_path = SDL_GetBasePath();
     if (!base_path) {
         SDL_Log("Could not determine base path: %s", SDL_GetError());
-        return -1;
+        return 0;
     }
     char target_dir[512];
     SDL_snprintf(target_dir, sizeof(target_dir), "%sgame_data/textures/surfaces/", base_path);
@@ -586,15 +711,19 @@ static int setMapSurfaces(GameScreen* game_screen) {
         &num_files);
     if (files == NULL) {
         SDL_Log("Failed to list directory: %s", SDL_GetError());
-        return -1;
+        return 0;
     }
     // store images
     for (int i = 0; i < num_files; i++) {
         char surface_index_str[3];
-        strncpy(surface_index_str, files[i], 2);
+        snprintf(surface_index_str, sizeof(surface_index_str), "%.2s", files[i]);
         char* end_ptr;
         const uint8_t surface_index = (int) strtol(surface_index_str, &end_ptr, 10);
-        game_screen->map_textures[surface_index] = malloc(sizeof(SDL_Texture));
+        if (surface_index < 0 || surface_index >= MAX_NUM_MAP_TEXTURES || end_ptr == surface_index_str) {
+            printf("Failed to retrieve valid map surface index.\n");
+            SDL_free(files);
+            return 0;
+        }
         // load image
         char full_file_path[1024];
         SDL_snprintf(full_file_path, sizeof(full_file_path), "%s%s", target_dir, files[i]);
@@ -602,7 +731,7 @@ static int setMapSurfaces(GameScreen* game_screen) {
         if (!surface) {
             SDL_Log("Failed to load image %s: %s", files[i], SDL_GetError());
             SDL_free(files);
-            return -1;
+            return 0;
         }
         // resize and format image
         SDL_Surface* resized_surface = SDL_ScaleSurface(surface, TEXTURE_RESOLUTION, TEXTURE_RESOLUTION,
@@ -610,13 +739,13 @@ static int setMapSurfaces(GameScreen* game_screen) {
         if (!resized_surface) {
             SDL_Log("Failed to scale surface: %s", SDL_GetError());
             SDL_free(files);
-            return -1;
+            return 0;
         }
         SDL_Surface* formatted_surface = SDL_ConvertSurface(resized_surface, SDL_PIXELFORMAT_RGBA8888);
         if (!formatted_surface) {
             SDL_Log("Failed to format surface: %s", SDL_GetError());
             SDL_free(files);
-            return -1;
+            return 0;
         }
         // storing and destroying
         game_screen->map_surfaces[surface_index] = formatted_surface;
@@ -632,7 +761,7 @@ static int setEntitySurfaces(GameScreen* game_screen) {
     const char* base_path = SDL_GetBasePath();
     if (!base_path) {
         SDL_Log("Could not determine base path: %s", SDL_GetError());
-        return -1;
+        return 0;
     }
     char target_dir[512];
     SDL_snprintf(target_dir, sizeof(target_dir), "%sgame_data/textures/entities/", base_path);
@@ -640,15 +769,19 @@ static int setEntitySurfaces(GameScreen* game_screen) {
     char** files = SDL_GlobDirectory(target_dir, NULL, SDL_GLOB_CASEINSENSITIVE, &num_files);
     if (files == NULL) {
         SDL_Log("Failed to list directory: %s", SDL_GetError());
-        return -1;
+        return 0;
     }
     // store images
     for (int i = 0; i < num_files; i++) {
-        char surface_index_str[2];
-        strncpy(surface_index_str, files[i], 2);
+        char surface_index_str[3];
+        snprintf(surface_index_str, sizeof(surface_index_str), "%.2s", files[i]);
         char* end_ptr;
         const uint8_t surface_index = (int) strtol(surface_index_str, &end_ptr, 10);
-        game_screen->entity_textures[surface_index] = malloc(sizeof(SDL_Texture));
+        if (surface_index < 0 || surface_index >= MAX_NUM_ENTITY_TEXTURES || end_ptr == surface_index_str) {
+            printf("Failed to retrieve valid entity surface index.\n");
+            SDL_free(files);
+            return 0;
+        }
         // load image
         char full_file_path[1024];
         SDL_snprintf(full_file_path, sizeof(full_file_path), "%s%s", target_dir, files[i]);
@@ -656,7 +789,7 @@ static int setEntitySurfaces(GameScreen* game_screen) {
         if (!surface) {
             SDL_Log("Failed to load image %s: %s", files[i], SDL_GetError());
             SDL_free(files);
-            return -1;
+            return 0;
         }
         // resize image
         SDL_Surface* resized_surface = SDL_ScaleSurface(surface, TEXTURE_RESOLUTION, TEXTURE_RESOLUTION,
@@ -664,13 +797,13 @@ static int setEntitySurfaces(GameScreen* game_screen) {
         if (!resized_surface) {
             SDL_Log("Failed to scale surface: %s", SDL_GetError());
             SDL_free(files);
-            return -1;
+            return 0;
         }
         SDL_Surface* formatted_surface = SDL_ConvertSurface(resized_surface, SDL_PIXELFORMAT_RGBA8888);
         if (!formatted_surface) {
             SDL_Log("Failed to format surface: %s", SDL_GetError());
             SDL_free(files);
-            return -1;
+            return 0;
         }
         // storing and destroying
         game_screen->entity_surfaces[surface_index] = formatted_surface;
@@ -681,12 +814,12 @@ static int setEntitySurfaces(GameScreen* game_screen) {
     return num_files;
 }
 
-static void setSkySurface(GameScreen* game_screen, const int sky_texture_index) {
+static bool setSkySurface(GameScreen* game_screen, const int sky_texture_index) {
     // get directory
     const char* base_path = SDL_GetBasePath();
     if (!base_path) {
         SDL_Log("Could not determine base path: %s", SDL_GetError());
-        return;
+        return false;
     }
     char target_dir[512];
     SDL_snprintf(target_dir, sizeof(target_dir), "%sgame_data/textures/skies/", base_path);
@@ -694,15 +827,20 @@ static void setSkySurface(GameScreen* game_screen, const int sky_texture_index) 
     char** files = SDL_GlobDirectory(target_dir, NULL, SDL_GLOB_CASEINSENSITIVE, &num_files);
     if (files == NULL) {
         SDL_Log("Failed to list directory: %s", SDL_GetError());
-        return;
+        return false;
     }
     // find image
     char* file = NULL;
     for (int i = 0; i < num_files; i++) {
-        char surface_index_str[2];
-        strncpy(surface_index_str, files[i], 2);
+        char surface_index_str[3];
+        snprintf(surface_index_str, sizeof(surface_index_str), "%.2s", files[i]);
         char* end_ptr;
         const uint8_t surface_index = (int) strtol(surface_index_str, &end_ptr, 10);
+        if (end_ptr == surface_index_str) {
+            printf("Failed to retrieve valid sky surface index.\n");
+            SDL_free(files);
+            return false;
+        }
         if (surface_index == sky_texture_index) {
             file = files[i];
         }
@@ -710,35 +848,38 @@ static void setSkySurface(GameScreen* game_screen, const int sky_texture_index) 
     if (file == NULL) {
         SDL_Log("Failed to find file: %s", SDL_GetError());
         SDL_free(files);
-        return;
+        return false;
     }
     // load image
-    game_screen->sky_texture = malloc(sizeof(SDL_Texture));
     char full_file_path[1024];
     SDL_snprintf(full_file_path, sizeof(full_file_path), "%s%s", target_dir, file);
     SDL_Surface* surface = IMG_Load(full_file_path);
     if (!surface) {
         SDL_Log("Failed to load image %s: %s", files[sky_texture_index], SDL_GetError());
         SDL_free(files);
-        return;
+        return false;
     }
     // resize image
     SDL_Surface* resized_surface = SDL_ScaleSurface(surface, WINDOW_WIDTH * LINE_WIDTH, WINDOW_HEIGHT / 2,
         SDL_SCALEMODE_LINEAR);
     if (!resized_surface) {
         SDL_Log("Failed to scale surface: %s", SDL_GetError());
+        SDL_DestroySurface(surface);
         SDL_free(files);
-        return;
+        return false;
     }
     SDL_Surface* formatted_surface = SDL_ConvertSurface(resized_surface, SDL_PIXELFORMAT_RGBA8888);
     if (!formatted_surface) {
         SDL_Log("Failed to format surface: %s", SDL_GetError());
+        SDL_DestroySurface(surface);
+        SDL_DestroySurface(resized_surface);
         SDL_free(files);
-        return;
+        return false;
     }
     // storing and destroying
     game_screen->sky_surface = formatted_surface;
     SDL_DestroySurface(surface);
     SDL_DestroySurface(resized_surface);
     SDL_free(files);
+    return true;
 }

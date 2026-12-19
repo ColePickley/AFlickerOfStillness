@@ -18,14 +18,10 @@ typedef struct {
     attack_cool_down, relead_speed;
 }Weapon;
 
-void initWeapon(Weapon** weapon, int weapon_id, int entity_id, int mag_count, int ammo_count);
+bool initWeapon(Weapon** weapon, int weapon_id, int entity_id, int mag_count, int ammo_count);
 
 void destroyWeapon(Weapon** weapon);
 
 bool isPrimaryWeapon(const Weapon* weapon);
-
-static int getEntityId(int weapon_id);
-
-static void setWeaponInfo(Weapon* weapon);
 
 #endif //AFLICKEROFSTILLNESS_WEAPON_H

@@ -72,6 +72,4 @@ void playerMeleeAttack(const Player* player, Entity* const (*entities)[MAX_NUM_E
 
 void playerReload(const Player* player);
 
-static void setPlayerVelocity(Player* player);
-
 #endif //AFLICKEROFSTILLNESS_PLAYER_H

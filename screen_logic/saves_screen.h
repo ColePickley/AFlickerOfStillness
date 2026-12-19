@@ -35,7 +35,7 @@ typedef struct {
     Button* delete_save_button;
 }SavesScreen;
 
-void initSavesScreen(SavesScreen** saves_screen);
+bool initSavesScreen(SavesScreen** saves_screen);
 
 void setSavesScreenTextures(const SavesScreen* saves_screen, SDL_Renderer* renderer);
 
@@ -56,19 +56,5 @@ ScreenChange savesScreenMouseReleased(SavesScreen* saves_screen, SDL_FPoint mous
 void savesScreenMouseDragged(const SavesScreen* saves_screen, SDL_FPoint mouse_pos);
 
 void savesScreenMouseMoved(const SavesScreen* saves_screen, SDL_FPoint mouse_pos);
-
-/*
- *----------------------------------------------------------------------------------------------------------------------
- * Helper functions
- *----------------------------------------------------------------------------------------------------------------------
- */
-
-static void setSavesScreenSurfaces(const SavesScreen* saves_screen);
-
-static void setSavesScreenLabels(SavesScreen* saves_screen);
-
-static void setSavesScreenButtons(SavesScreen* saves_screen);
-
-static void setSavesScreenRects(SavesScreen* saves_screen);
 
 #endif //AFLICKEROFSTILLNESS_SAVES_SCREEN_H

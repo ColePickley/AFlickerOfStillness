@@ -7,14 +7,52 @@
 #include "SDL3_image/SDL_image.h"
 #include "../constants.h"
 
-void initStartScreen(StartScreen** start_screen) {
+/*
+ *----------------------------------------------------------------------------------------------------------------------
+ * Static Helper Function Declarations
+ *----------------------------------------------------------------------------------------------------------------------
+ */
+
+static void setStartScreenSurfaces(const StartScreen* start_screen);
+
+static void setStartScreenRects(StartScreen* start_screen);
+
+static void setStartScreenLabels(StartScreen* start_screen);
+
+static void setStartScreenButtons(StartScreen* start_screen);
+
+/*
+ *----------------------------------------------------------------------------------------------------------------------
+ * Function Implementations
+ *----------------------------------------------------------------------------------------------------------------------
+ */
+
+bool initStartScreen(StartScreen** start_screen) {
     *start_screen = malloc(sizeof(StartScreen));
+    if (*start_screen == NULL) {
+        printf("Failed to allocate Start Screen\n");
+        return false;
+    }
     (*start_screen)->textures = malloc(sizeof(StartScreenTextures));
+    if ((*start_screen)->textures == NULL) {
+        free(*start_screen);
+        *start_screen = NULL;
+        printf("Failed to allocate Start Screen textures\n");
+        return false;
+    }
     (*start_screen)->surfaces = malloc(sizeof(StartScreenSurfaces));
+    if ((*start_screen)->surfaces == NULL) {
+        free((*start_screen)->textures);
+        free(*start_screen);
+        *start_screen = NULL;
+        printf("Failed to allocate Start Screen surfaces\n");
+        return false;
+    }
     setStartScreenSurfaces(*start_screen);
     setStartScreenRects(*start_screen);
     setStartScreenLabels(*start_screen);
     setStartScreenButtons(*start_screen);
+    return true;
 }
 
 void setStartScreenTextures(const StartScreen* start_screen, SDL_Renderer* renderer) {
@@ -37,6 +75,8 @@ void setStartScreenTextures(const StartScreen* start_screen, SDL_Renderer* rende
 void destroyStartScreen(StartScreen** start_screen) {
     if (*start_screen == NULL) return;
     destroyLabel(&(*start_screen)->game_label);
+    destroyLabel(&(*start_screen)->left_panel_label);
+    destroyLabel(&(*start_screen)->right_panel_label);
     destroyButton(&(*start_screen)->play_button);
     destroyButton(&(*start_screen)->settings_button);
     destroyButton(&(*start_screen)->exit_button);
@@ -167,7 +207,7 @@ static void setStartScreenLabels(StartScreen* start_screen) {
         .border_color = {.r = 0, .g = 0, .b = 0, .a = 100}
     };
     LabelTextData text_data;
-    initDefaultLabelTextData(&text_data);
+    setDefaultLabelTextData(&text_data);
     initLabel(&start_screen->left_panel_label, left_label_rect, (SDL_Color) {.r = 255, .g = 255, .b = 255, .a = 0},
         style_data, text_data);
     initLabel(&start_screen->right_panel_label, right_label_rect, (SDL_Color) {.r = 255, .g = 255, .b = 255, .a = 0},
@@ -191,7 +231,7 @@ static void setStartScreenLabels(StartScreen* start_screen) {
     const int vertical_text_alignment = ALIGN_CENTER;
     const int horizontal_text_alignment = ALIGN_CENTER;
     const SDL_Color text_color = {.r = 255, .g = 255, .b = 255, .a = 100};
-    initLabelTextData(&game_label_text_data, text, FONT_KLARISSA, font_size, line_spacing, vertical_text_margin,
+    setLabelTextData(&game_label_text_data, text, FONT_KLARISSA, font_size, line_spacing, vertical_text_margin,
         horizontal_text_margin, vertical_text_alignment, horizontal_text_alignment, text_color);
     const SDL_FRect rect = (SDL_FRect) {
         .x = (WINDOW_WIDTH - 800.0f) / 2.0f,
@@ -234,7 +274,7 @@ static void setStartScreenButtons(StartScreen* start_screen) {
     //Play button
     LabelTextData play_label_text_data;
     const char* play_label_text = "Play";
-    initLabelTextData(&play_label_text_data, play_label_text, FONT_KLARISSA, font_size, line_spacing,
+    setLabelTextData(&play_label_text_data, play_label_text, FONT_KLARISSA, font_size, line_spacing,
         vertical_text_margin, horizontal_text_margin, vertical_text_alignment, horizontal_text_alignment, text_color);
     Label* play_label = NULL;
     initLabel(&play_label, (SDL_FRect) {.x = x, .y = y, .w = width, .h = height}, fill_color, style_data,
@@ -243,7 +283,7 @@ static void setStartScreenButtons(StartScreen* start_screen) {
     //settings button
     LabelTextData settings_label_text_data;
     const char* settings_label_text = "Settings";
-    initLabelTextData(&settings_label_text_data, settings_label_text, FONT_KLARISSA, font_size, line_spacing,
+    setLabelTextData(&settings_label_text_data, settings_label_text, FONT_KLARISSA, font_size, line_spacing,
         vertical_text_margin, horizontal_text_margin, vertical_text_alignment, horizontal_text_alignment, text_color);
     Label* settings_label = NULL;
     initLabel(&settings_label, (SDL_FRect) {.x = x, .y = y + height + spacing, .w = width, .h = height}, fill_color,
@@ -252,7 +292,7 @@ static void setStartScreenButtons(StartScreen* start_screen) {
     //exit button
     LabelTextData exit_label_text_data;
     const char* exit_label_text = "Exit";
-    initLabelTextData(&exit_label_text_data, exit_label_text, FONT_KLARISSA, font_size, line_spacing,
+    setLabelTextData(&exit_label_text_data, exit_label_text, FONT_KLARISSA, font_size, line_spacing,
         vertical_text_margin, horizontal_text_margin, vertical_text_alignment, horizontal_text_alignment, text_color);
     Label* exit_label = NULL;
     initLabel(&exit_label, (SDL_FRect) {.x = x, .y = y + (height + spacing) * 2, .w = width, .h = height}, fill_color,

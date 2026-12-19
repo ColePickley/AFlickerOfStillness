@@ -7,16 +7,36 @@
 #include <stdlib.h>
 #include <SDL3_image/SDL_image.h>
 
-void initPauseScreen(PauseScreen** pause_screen) {
+/*
+ *----------------------------------------------------------------------------------------------------------------------
+ * Static Helper Function Declarations
+ *----------------------------------------------------------------------------------------------------------------------
+ */
+
+static void setPauseScreenSurfaces(const PauseScreen* pause_screen);
+
+static void setPauseScreenButtons(PauseScreen* pause_screen);
+
+/*
+ *----------------------------------------------------------------------------------------------------------------------
+ * Function Implementations
+ *----------------------------------------------------------------------------------------------------------------------
+ */
+
+bool initPauseScreen(PauseScreen** pause_screen) {
     *pause_screen = malloc(sizeof(PauseScreen));
+    if (*pause_screen == NULL) return false;
     (*pause_screen)->textures = malloc(sizeof(PauseScreenTextures));
+    if ((*pause_screen)->textures == NULL) return false;
     (*pause_screen)->surfaces = malloc(sizeof(PauseScreenSurfaces));
+    if ((*pause_screen)->surfaces == NULL) return false;
     setPauseScreenSurfaces(*pause_screen);
     setPauseScreenButtons(*pause_screen);
     (*pause_screen)->last_paint_time = 0;
     (*pause_screen)->do_entrance_animation = false;
     (*pause_screen)->animation_state = 0.0f;
     (*pause_screen)->animation_speed = 0.0f;
+    return true;
 }
 
 void setPauseScreenTextures(const PauseScreen* pause_screen, SDL_Renderer* renderer) {
@@ -29,14 +49,26 @@ void setPauseScreenTextures(const PauseScreen* pause_screen, SDL_Renderer* rende
 }
 
 void destroyPauseScreen(PauseScreen** pause_screen) {
-    if (*pause_screen == NULL) return;
-    for (int i = 0; i < 24; i++) {
-        SDL_DestroyTexture((*pause_screen)->textures->background_textures[i]);
+    if (pause_screen == NULL || *pause_screen == NULL) return;
+    destroyButton(&(*pause_screen)->resume_button);
+    destroyButton(&(*pause_screen)->last_checkpoint_button);
+    destroyButton(&(*pause_screen)->restart_level_button);
+    destroyButton(&(*pause_screen)->settings_button);
+    destroyButton(&(*pause_screen)->exit_button);
+    if ((*pause_screen)->textures != NULL) {
+        for (int i = 0; i < 24; i++) {
+            SDL_DestroyTexture((*pause_screen)->textures->background_textures[i]);
+        }
+        free((*pause_screen)->textures);
+        (*pause_screen)->textures = NULL;
     }
-    free((*pause_screen)->textures);
-    (*pause_screen)->textures = NULL;
-    free((*pause_screen)->surfaces);
-    (*pause_screen)->surfaces = NULL;
+    if ((*pause_screen)->surfaces != NULL) {
+        for (int i = 0; i < 24; i++) {
+            SDL_DestroySurface((*pause_screen)->surfaces->background_surfaces[i]);
+        }
+        free((*pause_screen)->surfaces);
+        (*pause_screen)->surfaces = NULL;
+    }
     free(*pause_screen);
     *pause_screen = NULL;
 }
@@ -180,15 +212,23 @@ ScreenChange pauseScreenMouseReleased(const PauseScreen* pause_screen, const SDL
     }
     if (buttonReleaseCheck(pause_screen->last_checkpoint_button, mouse_pos)) {
         screen_change = GAME_SCREEN;
+        const uint8_t save_index = (*game_data)->save_index;
+        const uint8_t level_index = (*game_data)->level_index;
         destroyGameData(game_data);
-        initGameData(game_data);
+        if (!initGameData(game_data)) return NO_CHANGE;
+        (*game_data)->save_index = save_index;
+        (*game_data)->level_index = level_index;
         readMap(*game_data);
         loadSave(*game_data);
     }
     if (buttonReleaseCheck(pause_screen->restart_level_button, mouse_pos)) {
         screen_change = GAME_SCREEN;
+        const uint8_t save_index = (*game_data)->save_index;
+        const uint8_t level_index = (*game_data)->level_index;
         destroyGameData(game_data);
-        initGameData(game_data);
+        if (!initGameData(game_data)) return NO_CHANGE;
+        (*game_data)->save_index = save_index;
+        (*game_data)->level_index = level_index;
         readMap(*game_data);
         writeSave(*game_data);
         loadSave(*game_data);
@@ -266,7 +306,7 @@ static void setPauseScreenButtons(PauseScreen* pause_screen) {
     //Resume button
     LabelTextData resume_label_text_data;
     const char* play_label_text = "Resume";
-    initLabelTextData(&resume_label_text_data, play_label_text, FONT_KLARISSA, font_size, line_spacing,
+    setLabelTextData(&resume_label_text_data, play_label_text, FONT_KLARISSA, font_size, line_spacing,
         vertical_text_margin, horizontal_text_margin, vertical_text_alignment, horizontal_text_alignment, text_color);
     Label* resume_label = NULL;
     initLabel(&resume_label, (SDL_FRect) {.x = x, .y = y, .w = width, .h = height}, fill_color, style_data,
@@ -275,7 +315,7 @@ static void setPauseScreenButtons(PauseScreen* pause_screen) {
     //Last checkpoint button
     LabelTextData last_checkpoint_label_text_data;
     const char* last_checkpoint_label_text = "Last Checkpoint";
-    initLabelTextData(&last_checkpoint_label_text_data, last_checkpoint_label_text, FONT_KLARISSA, font_size,
+    setLabelTextData(&last_checkpoint_label_text_data, last_checkpoint_label_text, FONT_KLARISSA, font_size,
         line_spacing, vertical_text_margin, horizontal_text_margin, vertical_text_alignment, horizontal_text_alignment,
         text_color);
     Label* last_checkpoint_label = NULL;
@@ -285,7 +325,7 @@ static void setPauseScreenButtons(PauseScreen* pause_screen) {
     //Restart level button
     LabelTextData restart_level_label_text_data;
     const char* restart_level_label_text = "Restart Level";
-    initLabelTextData(&restart_level_label_text_data, restart_level_label_text, FONT_KLARISSA, font_size,
+    setLabelTextData(&restart_level_label_text_data, restart_level_label_text, FONT_KLARISSA, font_size,
         line_spacing, vertical_text_margin, horizontal_text_margin, vertical_text_alignment, horizontal_text_alignment,
         text_color);
     Label* restart_level_label = NULL;
@@ -295,7 +335,7 @@ static void setPauseScreenButtons(PauseScreen* pause_screen) {
     //Settings button
     LabelTextData settings_label_text_data;
     const char* settings_label_text = "Settings";
-    initLabelTextData(&settings_label_text_data, settings_label_text, FONT_KLARISSA, font_size, line_spacing,
+    setLabelTextData(&settings_label_text_data, settings_label_text, FONT_KLARISSA, font_size, line_spacing,
         vertical_text_margin, horizontal_text_margin, vertical_text_alignment, horizontal_text_alignment, text_color);
     Label* settings_label = NULL;
     initLabel(&settings_label, (SDL_FRect) {.x = x, .y = y + (height + spacing) * 3, .w = width, .h = height},
@@ -304,7 +344,7 @@ static void setPauseScreenButtons(PauseScreen* pause_screen) {
     //Exit button
     LabelTextData exit_text_data;
     const char* exit_text = "Exit";
-    initLabelTextData(&exit_text_data, exit_text, FONT_KLARISSA, font_size, line_spacing, vertical_text_margin,
+    setLabelTextData(&exit_text_data, exit_text, FONT_KLARISSA, font_size, line_spacing, vertical_text_margin,
         horizontal_text_margin, vertical_text_alignment, horizontal_text_alignment, text_color);
     Label* exit_label = NULL;
     initLabel(&exit_label, (SDL_FRect) {.x = x, .y = y + (height + spacing) * 4, .w = width, .h = height},

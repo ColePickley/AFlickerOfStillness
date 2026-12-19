@@ -59,6 +59,4 @@ void moveProjectile(Entity* entity, int (*map_grid)[MAX_MAP_SIZE][MAX_MAP_SIZE],
 //returns the amount of damage the entity delt to the player
 int enemyMeleeAttack(Entity* entity);
 
-static void setEntityData(Entity* entity);
-
 #endif //AFLICKEROFSTILLNESS_ENTITY_H

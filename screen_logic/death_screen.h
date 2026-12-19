@@ -19,7 +19,7 @@ typedef struct {
     SDL_FPoint last_points_2[4];
 }DeathScreen;
 
-void initDeathScreen(DeathScreen** death_screen);
+bool initDeathScreen(DeathScreen** death_screen);
 
 void destroyDeathScreen(DeathScreen** death_screen);
 
@@ -42,19 +42,5 @@ ScreenChange deathScreenMouseReleased(const DeathScreen* death_screen, SDL_FPoin
 void deathScreenMouseDragged(const DeathScreen* death_screen, SDL_FPoint mouse_pos);
 
 void deathScreenMouseMoved(const DeathScreen* death_screen, SDL_FPoint mouse_pos);
-
-/*
- *----------------------------------------------------------------------------------------------------------------------
- * Helper functions
- *----------------------------------------------------------------------------------------------------------------------
- */
-
-static void setLayer1NewPoint(SDL_FPoint* new_point, uint8_t pt_index, float direction);
-
-static void setLayer2NewPoint(SDL_FPoint* new_point, uint8_t pt_index, float direction);
-
-static void setDeathScreenLabel(DeathScreen* death_screen);
-
-static void setDeathScreenButtons(DeathScreen* death_screen);
 
 #endif //AFLICKEROFSTILLNESS_DEATH_SCREEN_H

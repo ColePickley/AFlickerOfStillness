@@ -8,6 +8,14 @@
 #include "astar.h"
 #include "functions.h"
 
+static void setEntityData(Entity* entity);
+
+/*
+ *----------------------------------------------------------------------------------------------------------------------
+ * Function Implementations
+ *----------------------------------------------------------------------------------------------------------------------
+ */
+
 void initDefaultEntity(Entity** entity, const int texture_id, const double x, const double y) {
     *entity = malloc(sizeof(Entity));
     if (*entity == NULL) {
@@ -90,8 +98,14 @@ void moveEnemy(Entity* entity, int (*map_grid)[MAX_MAP_SIZE][MAX_MAP_SIZE], Enti
     const uint64_t time_elapsed = SDL_GetTicks() - entity->last_move_time;
     const double speed = (double) time_elapsed / 300.0;
     const uint64_t force_move_time_elapsed = SDL_GetTicks() - entity->last_force_move_time;
-    const double delta_x = entity->x_direction * speed * entity->speed;
-    const double delta_y = entity->y_direction * speed * entity->speed;
+    double delta_x, delta_y;
+    if (entity->x_direction == 0 || entity->y_direction == 0) {
+        delta_x = entity->x_direction * speed * entity->speed;
+        delta_y = entity->y_direction * speed * entity->speed;
+    } else {
+        delta_x = entity->x_direction * hypot(speed, speed) * entity->speed;
+        delta_y = entity->y_direction * hypot(speed, speed) * entity->speed;
+    }
     // check if there is another enemy it's going to collide with
     if (!entity->force_move) {
         for (int i = 0; i < num_entities; i++) {
@@ -110,9 +124,10 @@ void moveEnemy(Entity* entity, int (*map_grid)[MAX_MAP_SIZE][MAX_MAP_SIZE], Enti
     }
 
     // check for wall collisions and move entity
-    const SDL_FPoint entity_position = (SDL_FPoint) {.x = (float) entity->x, .y = (float) entity->y};
+    SDL_FPoint entity_position = (SDL_FPoint) {.x = (float) entity->x, .y = (float) entity->y};
     if (!isXCollision(entity_position, map_grid, delta_x, 28)) {
         entity->x += delta_x;
+        entity_position.x = (float) entity->x;
     }
     if (!isYCollision(entity_position, map_grid, delta_y, 28)) {
         entity->y += delta_y;
@@ -124,7 +139,7 @@ void moveEnemy(Entity* entity, int (*map_grid)[MAX_MAP_SIZE][MAX_MAP_SIZE], Enti
 }
 
 void moveProjectile(Entity* entity, int (*map_grid)[MAX_MAP_SIZE][MAX_MAP_SIZE], bool* destroy_projectile) {
-    if (entity->last_move_time == -1) {
+    if (entity->last_move_time == 0) {
         entity->last_move_time = SDL_GetTicks();
     }
     *destroy_projectile = false;
@@ -172,15 +187,18 @@ static void setEntityData(Entity* entity) {
         int token_num = 0;
         while (token != NULL) {
             char* endptr;
-            const int token_as_int = (int) strtol(token, &endptr, 10);
+            const long token_as_long = strtol(token, &endptr, 10);
             if (endptr == token) {
                 printf("Failed to convert token to int\n");
+                fclose(file);
                 return;
             }
-            if ((token_as_int == LONG_MAX || token_as_int == LONG_MIN) && errno == ERANGE) {
+            if ((token_as_long == LONG_MAX || token_as_long == LONG_MIN) && errno == ERANGE) {
                 printf("Failed to convert token to int\n");
+                fclose(file);
                 return;
             }
+            const int token_as_int = (int) token_as_long;
             if (token_num == 0 && entity->texture_id != token_as_int) {
                 break;
             }

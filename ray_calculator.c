@@ -6,6 +6,34 @@
 #include "constants.h"
 #include "functions.h"
 
+static double getAngle(const Ray* ray, double rotation);
+
+static int getXDirection(double angle);
+
+static int getYDirection(double angle);
+
+static double getFirstDeltaX(double x, double angle);
+
+static double getFirstDeltaY(double y, double angle);
+
+static double getXStep(double angle);
+
+static double getYStep(double angle);
+
+static int getXStepGridX(int player_grid_x, int x_direction, int num_x_steps, int num_map_grid_cols);
+
+static int getXStepGridY(double x_step_y, double angle, int num_map_grid_rows);
+
+static int getYStepGridY(int player_grid_y, int y_direction, int num_y_steps, int num_map_grid_rows);
+
+static int getYStepGridX(double y_step_x, double angle, int num_map_grid_cols);
+
+/*
+ *----------------------------------------------------------------------------------------------------------------------
+ * Function Implementations
+ *----------------------------------------------------------------------------------------------------------------------
+ */
+
 void setPlayerRays(Player* player, const int rows, const int cols, const int map_grid[MAX_MAP_SIZE][MAX_MAP_SIZE]) {
     for (int i = 0; i < NUM_RAYS; i++) {
         setRay(player->x, player->y, player->rotation, &player->rays[i], rows, cols, map_grid);
@@ -54,13 +82,21 @@ void setRay(const double start_x, const double start_y, const double rotation, R
     total_x_step_length += first_x_step_length;
     x_step_y += first_x_step;
     num_x_steps += 1;
-    if (map_grid[getXStepGridY(x_step_y, angle, rows)][getXStepGridX(player_grid_x, x_direction, num_x_steps, cols)] <= 0) {
+    SDL_Point grid_pt = {
+        .x = getXStepGridX(player_grid_x, x_direction, num_x_steps, cols),
+        .y = getXStepGridY(x_step_y, angle, rows)
+    };
+    if (map_grid[grid_pt.y][grid_pt.x] <= 0) {
         bool is_collision = false;
-        while (!is_collision) {
+        while (!is_collision && num_x_steps < 100) {
             total_x_step_length += scaled_x_step_length;
             x_step_y += scaled_x_step;
             num_x_steps += 1;
-            if (map_grid[getXStepGridY(x_step_y, angle, rows)][getXStepGridX(player_grid_x, x_direction, num_x_steps, cols)] > 0) {
+            grid_pt = (SDL_Point) {
+                .x = getXStepGridX(player_grid_x, x_direction, num_x_steps, cols),
+                .y = getXStepGridY(x_step_y, angle, rows)
+            };
+            if (map_grid[grid_pt.y][grid_pt.x] > 0) {
                 is_collision = true;
             }
         }
@@ -72,13 +108,21 @@ void setRay(const double start_x, const double start_y, const double rotation, R
     total_y_step_length += first_y_step_length;
     y_step_x += first_y_step;
     num_y_steps += 1;
-    if (map_grid[getYStepGridY(player_grid_y, y_direction, num_y_steps, rows)][getYStepGridX(y_step_x, angle, cols)] <= 0) {
+    grid_pt = (SDL_Point) {
+        .x = getYStepGridX(y_step_x, angle, cols),
+        .y = getYStepGridY(player_grid_y, y_direction, num_y_steps, rows)
+    };
+    if (map_grid[grid_pt.y][grid_pt.x] <= 0) {
         bool is_collision = false;
-        while (!is_collision) {
+        while (!is_collision && num_y_steps < 100) {
             total_y_step_length += scaled_y_step_length;
             y_step_x += scaled_y_step;
             num_y_steps += 1;
-            if (map_grid[getYStepGridY(player_grid_y, y_direction, num_y_steps, rows)][getYStepGridX(y_step_x, angle, cols)] > 0) {
+            grid_pt = (SDL_Point) {
+                .x = getYStepGridX(y_step_x, angle, cols),
+                .y = getYStepGridY(player_grid_y, y_direction, num_y_steps, rows)
+            };
+            if (map_grid[grid_pt.y][grid_pt.x] > 0) {
                 is_collision = true;
             }
         }
@@ -144,7 +188,10 @@ static double getFirstDeltaY(const double y, const double angle) {
     return fmod(y, GRID_SIZE);
 }
 
-static double getXStep(const double angle) {
+static double getXStep(double angle) {
+    if (angle == 0.0 || angle == 180.0) {
+        angle += 0.0001;
+    }
     if (angle < 90.0) {
         return 1.0 / tan(toRadians(angle));
     }

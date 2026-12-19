@@ -1,23 +1,30 @@
 #include "button.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 #include "label.h"
 
-void initButton(Button** button, Label* label, const ButtonColorData color_data) {
+bool initButton(Button** button, Label* label, const ButtonColorData color_data) {
     *button = malloc(sizeof(Button));
+    if (*button == NULL) {
+        printf("Failed to allocate Button\n");
+        return false;
+    }
     (*button)->label = label;
     (*button)->color_data = color_data;
     (*button)->is_on = false;
     (*button)->is_selected = false;
+    return true;
 }
 
 void destroyButton(Button** button) {
-    destroyLabel(&(*button)->label);
-    (*button)->label = NULL;
-    if (button != NULL && *button != NULL) {
-        free(*button);
-        *button = NULL;
+    if (button == NULL || *button == NULL) {
+        printf("Failed to destroy Button: Button is NULL\n");
+        return;
     }
+    destroyLabel(&(*button)->label);
+    free(*button);
+    *button = NULL;
 }
 
 bool isPointWithinButton(const Button* button, const SDL_FPoint mouse_pos) {

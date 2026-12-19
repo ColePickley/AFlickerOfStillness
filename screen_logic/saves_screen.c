@@ -5,14 +5,38 @@
 #include "../constants.h"
 #include "../file_handling/save_handling.h"
 
-void initSavesScreen(SavesScreen** saves_screen) {
+/*
+ *----------------------------------------------------------------------------------------------------------------------
+ * Static Helper Function Declarations
+ *----------------------------------------------------------------------------------------------------------------------
+ */
+
+static void setSavesScreenSurfaces(const SavesScreen* saves_screen);
+
+static void setSavesScreenLabels(SavesScreen* saves_screen);
+
+static void setSavesScreenButtons(SavesScreen* saves_screen);
+
+static void setSavesScreenRects(SavesScreen* saves_screen);
+
+/*
+ *----------------------------------------------------------------------------------------------------------------------
+ * Function Implementations
+ *----------------------------------------------------------------------------------------------------------------------
+ */
+
+bool initSavesScreen(SavesScreen** saves_screen) {
     *saves_screen = malloc(sizeof(SavesScreen));
+    if (*saves_screen == NULL) return false;
     (*saves_screen)->surfaces = malloc(sizeof(SavesScreenTextures));
+    if ((*saves_screen)->surfaces == NULL) return false;
     (*saves_screen)->textures = malloc(sizeof(SavesScreenTextures));
+    if ((*saves_screen)->textures == NULL) return false;
     setSavesScreenSurfaces(*saves_screen);
     setSavesScreenLabels(*saves_screen);
     setSavesScreenButtons(*saves_screen);
     setSavesScreenRects(*saves_screen);
+    return true;
 }
 
 void setSavesScreenTextures(const SavesScreen* saves_screen, SDL_Renderer* renderer) {
@@ -41,6 +65,7 @@ void setSavesScreenTextures(const SavesScreen* saves_screen, SDL_Renderer* rende
 
 void destroySavesScreen(SavesScreen** saves_screen) {
     if (*saves_screen == NULL) return;
+    destroyLabel(&(*saves_screen)->saves_label);
     destroyLabel(&(*saves_screen)->left_panel_label);
     destroyLabel(&(*saves_screen)->right_panel_label);
     destroyLabel(&(*saves_screen)->select_save_label);
@@ -53,6 +78,7 @@ void destroySavesScreen(SavesScreen** saves_screen) {
     SDL_DestroyTexture((*saves_screen)->textures->background_texture);
     SDL_DestroyTexture((*saves_screen)->textures->left_panel_texture);
     SDL_DestroyTexture((*saves_screen)->textures->right_panel_texture);
+    SDL_DestroyTexture((*saves_screen)->textures->delete_save_texture);
     free((*saves_screen)->surfaces);
     free((*saves_screen)->textures);
     free(*saves_screen);
@@ -272,7 +298,7 @@ static void setSavesScreenLabels(SavesScreen* saves_screen) {
     const int vertical_text_alignment = ALIGN_CENTER;
     const int horizontal_text_alignment = ALIGN_CENTER;
     const SDL_Color text_color = {.r = 255, .g = 255, .b = 255, .a = 100};
-    initLabelTextData(&select_save_text_data, text, FONT_KLARISSA, font_size, line_spacing, vertical_text_margin,
+    setLabelTextData(&select_save_text_data, text, FONT_KLARISSA, font_size, line_spacing, vertical_text_margin,
         horizontal_text_margin, vertical_text_alignment, horizontal_text_alignment, text_color);
     const SDL_FRect select_save_rect = (SDL_FRect) {
         .x = (WINDOW_WIDTH - 800.0f) / 2.0f,
@@ -293,7 +319,7 @@ static void setSavesScreenLabels(SavesScreen* saves_screen) {
         .border_color = {.r = 100, .g = 100, .b = 100, .a = 100}
     };
     LabelTextData saves_text_data;
-    initDefaultLabelTextData(&saves_text_data);
+    setDefaultLabelTextData(&saves_text_data);
     const SDL_FRect saves_rect = (SDL_FRect) {
         .x = (WINDOW_WIDTH - 800.0f) / 2.0f,
         .y = (WINDOW_HEIGHT - 480.0f) / 2.0f,
@@ -341,7 +367,7 @@ static void setSavesScreenButtons(SavesScreen* saves_screen) {
     const float back_button_height = 120.0f;
     LabelTextData back_button_text_data;
     const char* back_button_label_text = "Back";
-    initLabelTextData(&back_button_text_data, back_button_label_text, FONT_KLARISSA, font_size, line_spacing,
+    setLabelTextData(&back_button_text_data, back_button_label_text, FONT_KLARISSA, font_size, line_spacing,
         vertical_text_margin, horizontal_text_margin, vertical_text_alignment, horizontal_text_alignment, text_color);
     SDL_FRect back_button_rect = {
         .x = back_button_x,
@@ -363,7 +389,7 @@ static void setSavesScreenButtons(SavesScreen* saves_screen) {
     const float play_button_height = 120.0f;
     LabelTextData play_button_text_data;
     const char* play_button_label_text = "Play";
-    initLabelTextData(&play_button_text_data, play_button_label_text, FONT_KLARISSA, font_size, line_spacing,
+    setLabelTextData(&play_button_text_data, play_button_label_text, FONT_KLARISSA, font_size, line_spacing,
         vertical_text_margin, horizontal_text_margin, vertical_text_alignment, horizontal_text_alignment, text_color);
     SDL_FRect play_button_rect = {
         .x = play_button_x,
@@ -396,7 +422,7 @@ static void setSavesScreenButtons(SavesScreen* saves_screen) {
             horizontal_text_alignment = ALIGN_LEFT;
             horizontal_text_margin = 30.0f;
         }
-        initLabelTextData(&save_text_data, save_label_text, FONT_KLARISSA, font_size, line_spacing,
+        setLabelTextData(&save_text_data, save_label_text, FONT_KLARISSA, font_size, line_spacing,
             vertical_text_margin, horizontal_text_margin, vertical_text_alignment, horizontal_text_alignment,
             text_color);
         Label* save_label = NULL;
@@ -416,7 +442,7 @@ static void setSavesScreenButtons(SavesScreen* saves_screen) {
     };
     SDL_Color delete_save_fill_color = {.r = 100, .g = 100, .b = 100, .a = 100};
     LabelTextData delete_save_text_data;
-    initDefaultLabelTextData(&delete_save_text_data);
+    setDefaultLabelTextData(&delete_save_text_data);
     Label* delete_save_label = NULL;
     SDL_FRect delete_save_label_rect = {
         .x = x + width - height + 15,

@@ -8,17 +8,59 @@
 #include "../functions.h"
 #include "start_screen.h"
 
-void initSettingsScreen(SettingsScreen** settings_screen, const UserData* user_data, const ScreenChange prev_screen) {
+/*
+ *----------------------------------------------------------------------------------------------------------------------
+ * Static Helper Function Declarations
+ *----------------------------------------------------------------------------------------------------------------------
+ */
+
+static void setSettingsScreenSurfaces(const SettingsScreen* settings_screen);
+
+static void setSettingsScreenLabels(SettingsScreen* settings_screen, const UserData* user_data);
+
+static void setAllSettingsScreenLabelTextData(const UserData* user_data, LabelTextData* settings_label_text_data,
+    LabelTextData* fps_label_text_data, LabelTextData* graphics_quality_label_text_data,
+    LabelTextData* sensitivity_label_text_data);
+
+static void resetAllSettingsScreenLabelTextData(const SettingsScreen* settings_screen, const UserData* user_data);
+
+static void setSettingsScreenButtons(SettingsScreen* settings_screen, const UserData* user_data);
+
+static void setSettingsScreenRects(SettingsScreen* settings_screen);
+
+/*
+ *----------------------------------------------------------------------------------------------------------------------
+ * Function Implementations
+ *----------------------------------------------------------------------------------------------------------------------
+ */
+
+bool initSettingsScreen(SettingsScreen** settings_screen, const UserData* user_data, const ScreenChange prev_screen) {
     *settings_screen = malloc(sizeof(SettingsScreen));
+    if (*settings_screen == NULL) {
+        printf("Failed to allocate Settings Screen\n");
+        return false;
+    }
     (*settings_screen)->surfaces = malloc(sizeof(SettingsScreenSurfaces));
+    if ((*settings_screen)->surfaces == NULL) {
+        free(*settings_screen);
+        *settings_screen = NULL;
+        printf("Failed to allocate Settings Screen surfaces\n");
+        return false;
+    }
     (*settings_screen)->textures = malloc(sizeof(SettingsScreenTextures));
+    if ((*settings_screen)->textures == NULL) {
+        free((*settings_screen)->surfaces);
+        free(*settings_screen);
+        *settings_screen = NULL;
+        printf("Failed to allocate Settings Screen textures\n");
+        return false;
+    }
     setSettingsScreenSurfaces(*settings_screen);
     setSettingsScreenLabels(*settings_screen, user_data);
     setSettingsScreenButtons(*settings_screen, user_data);
     setSettingsScreenRects(*settings_screen);
     (*settings_screen)->last_paint_time = 0;
     (*settings_screen)->do_entrance_animation = false;
-    (*settings_screen)->do_exit_animation = false;
     (*settings_screen)->left_background_rect = (SDL_FRect) {
         .x = -2.0f * WINDOW_WIDTH / 3,
         .y = 0,
@@ -32,6 +74,7 @@ void initSettingsScreen(SettingsScreen** settings_screen, const UserData* user_d
         .h = WINDOW_HEIGHT
     };
     (*settings_screen)->prev_screen_change = prev_screen;
+    return true;
 }
 
 void setSettingsScreenTextures(const SettingsScreen* settings_screen, SDL_Renderer* renderer) {
@@ -73,7 +116,7 @@ void destroySettingsScreen(SettingsScreen** settings_screen) {
     *settings_screen = NULL;
 }
 
-ScreenChange paintSettingsScreen(SettingsScreen* settings_screen, SDL_Renderer* renderer) {
+ScreenChange paintSettingsScreen(SettingsScreen* settings_screen, SDL_Renderer* renderer, bool* do_exit_animation) {
     ScreenChange screen_change = NO_CHANGE;
 
     /*
@@ -106,7 +149,7 @@ ScreenChange paintSettingsScreen(SettingsScreen* settings_screen, SDL_Renderer* 
      * exit animation
      */
 
-    if (settings_screen->left_background_rect.x > -2.0f * WINDOW_WIDTH / 3 && settings_screen->do_exit_animation) {
+    if (settings_screen->left_background_rect.x > -2.0f * WINDOW_WIDTH / 3 && *do_exit_animation) {
         const uint64_t time_elapsed = SDL_GetTicks() - settings_screen->last_paint_time;
         settings_screen->left_background_rect.x -= (float) time_elapsed * 1.7f;
         settings_screen->right_background_rect.x += (float) time_elapsed * 1.7f;
@@ -115,9 +158,9 @@ ScreenChange paintSettingsScreen(SettingsScreen* settings_screen, SDL_Renderer* 
             settings_screen->right_background_rect.x = 2.0f * WINDOW_WIDTH / 3;
         }
         if (settings_screen->left_background_rect.x == -2.0f * WINDOW_WIDTH / 3) {
-            settings_screen->do_exit_animation = false;
+            *do_exit_animation = false;
             settings_screen->last_paint_time = 0;
-            screen_change = settings_screen->prev_screen_change;
+            screen_change = ANIMATION_FINISHED;
         }
     }
 
@@ -134,7 +177,7 @@ ScreenChange paintSettingsScreen(SettingsScreen* settings_screen, SDL_Renderer* 
      * drawing settings
      */
 
-    if (!settings_screen->do_entrance_animation && !settings_screen->do_exit_animation &&
+    if (!settings_screen->do_entrance_animation && !*do_exit_animation &&
             settings_screen->last_paint_time != 0) {
         paintLabel(renderer, settings_screen->settings_label);
         paintLabel(renderer, settings_screen->fps_label);
@@ -191,6 +234,7 @@ ScreenChange settingsScreenMouseReleased(SettingsScreen* settings_screen, const 
     turnOffButton(settings_screen->graphics_quality_button);
     turnOffButton(settings_screen->sensitivity_button);
 
+    ScreenChange screen_change = NO_CHANGE;
     if (settings_screen->fps_button->is_selected) {
         float adjusted_x = mouse_pos.x - ((WINDOW_WIDTH - 800.0f) / 2.0f + 30.0f);
         adjusted_x = max(0.0f, min(730.0f, adjusted_x));
@@ -203,7 +247,7 @@ ScreenChange settingsScreenMouseReleased(SettingsScreen* settings_screen, const 
         }
         user_data->frame_rate_cap = frame_rate_cap;
         resetSettingsScreen(settings_screen, user_data);
-    } else if (settings_screen->fps_button->is_selected) {
+    } else if (settings_screen->graphics_quality_button->is_selected) {
         float adjusted_x = mouse_pos.x - ((WINDOW_WIDTH - 800.0f) / 2.0f + 30.0f);
         adjusted_x = max(0.0f, min(730.0f, adjusted_x));
         user_data->graphics_quality = (int) round((double) adjusted_x / 730.0 * 2.0);
@@ -218,7 +262,7 @@ ScreenChange settingsScreenMouseReleased(SettingsScreen* settings_screen, const 
         SDL_SetWindowFullscreen(window, user_data->fullscreen);
         resetSettingsScreen(settings_screen, user_data);
     } else if (buttonReleaseCheck(settings_screen->back_button, mouse_pos)) {
-        settings_screen->do_exit_animation = true;
+        screen_change = settings_screen->prev_screen_change;
     } else if (buttonReleaseCheck(settings_screen->reset_button, mouse_pos)) {
         resetUserData(user_data);
         SDL_SetWindowFullscreen(window, user_data->fullscreen);
@@ -230,10 +274,10 @@ ScreenChange settingsScreenMouseReleased(SettingsScreen* settings_screen, const 
     settings_screen->fps_button->is_selected = false;
     settings_screen->graphics_quality_button->is_selected = false;
     settings_screen->sensitivity_button->is_selected = false;
-    return NO_CHANGE;
+    return screen_change;
 }
 
-void settingsScreenMouseDragged(SettingsScreen* settings_screen, const SDL_FPoint mouse_pos,
+void settingsScreenMouseDragged(const SettingsScreen* settings_screen, const SDL_FPoint mouse_pos,
         UserData* user_data) {
     if (settings_screen->fps_button->is_selected) {
         float adjusted_x = mouse_pos.x - ((WINDOW_WIDTH - 800.0f) / 2.0f + 30.0f);
@@ -248,7 +292,7 @@ void settingsScreenMouseDragged(SettingsScreen* settings_screen, const SDL_FPoin
         user_data->frame_rate_cap = frame_rate_cap;
         const float slider_x = 730.0f * ((float) slider_state / 2.0f);
         settings_screen->fps_button->label->rect.x = slider_x + ((WINDOW_WIDTH - 800.0f) / 2.0f + 25.0f);
-        setSettingsScreenLabels(settings_screen, user_data);
+        resetAllSettingsScreenLabelTextData(settings_screen, user_data);
     }
 
     if (settings_screen->graphics_quality_button->is_selected) {
@@ -257,7 +301,7 @@ void settingsScreenMouseDragged(SettingsScreen* settings_screen, const SDL_FPoin
         user_data->graphics_quality = (int) round((double) adjusted_x / 730.0 * 2.0);
         const float slider_x = 730.0f * ((float) user_data->graphics_quality / 2.0f);
         settings_screen->graphics_quality_button->label->rect.x = slider_x + ((WINDOW_WIDTH - 800.0f) / 2.0f + 25.0f);
-        setSettingsScreenLabels(settings_screen, user_data);
+        resetAllSettingsScreenLabelTextData(settings_screen, user_data);
     }
 
     if (settings_screen->sensitivity_button->is_selected) {
@@ -266,7 +310,7 @@ void settingsScreenMouseDragged(SettingsScreen* settings_screen, const SDL_FPoin
         user_data->sensitivity = (int) (adjusted_x / 730.0f * 100.0f);
         const float slider_x = 730.0f * ((float) user_data->sensitivity / 100.0f);
         settings_screen->sensitivity_button->label->rect.x = slider_x + ((WINDOW_WIDTH - 800.0f) / 2.0f + 25.0f);
-        setSettingsScreenLabels(settings_screen, user_data);
+        resetAllSettingsScreenLabelTextData(settings_screen, user_data);
     }
 
     buttonMouseDragCheck(settings_screen->fullscreen_button, mouse_pos);
@@ -299,17 +343,44 @@ static void setSettingsScreenSurfaces(const SettingsScreen* settings_screen) {
 }
 
 static void setSettingsScreenLabels(SettingsScreen* settings_screen, const UserData* user_data) {
-
-    /*
-     * consistent data
-     */
-
     const LabelStyleData style_data = {
         .border_thickness = 10,
         .bevel_radius = 30,
         .border_color = {.r = 255, .g = 255, .b = 255, .a = 150}
     };
-    LabelTextData text_data;
+    LabelTextData settings_label_text_data;
+    LabelTextData fps_label_text_data;
+    LabelTextData graphics_quality_label_text_data;
+    LabelTextData sensitivity_label_text_data;
+    setAllSettingsScreenLabelTextData(user_data, &settings_label_text_data, &fps_label_text_data,
+        &graphics_quality_label_text_data, &sensitivity_label_text_data);
+
+    // settings label
+    initLabel(&settings_screen->settings_label,
+        (SDL_FRect) {.x = (WINDOW_WIDTH - 800.0f) / 2.0f, .y = 20.0f, .w = 800.0f, .h = 120.0f},
+        (SDL_Color) {.r = 75, .g = 50, .b = 50, .a = 150}, style_data, settings_label_text_data);
+    // fps label
+    initLabel(&settings_screen->fps_label,
+        (SDL_FRect) {.x = (WINDOW_WIDTH - 800.0f) / 2.0f, .y = 160.0f, .w = 800.0f, .h = 160.0f},
+        (SDL_Color) {.r = 75, .g = 50, .b = 50, .a = 150}, style_data, fps_label_text_data);
+    // graphics quality label
+    initLabel(&settings_screen->graphics_quality_label,
+        (SDL_FRect) {.x = (WINDOW_WIDTH - 800.0f) / 2.0f, .y = 340.0f, .w = 800.0f, .h = 160.0f},
+        (SDL_Color) {.r = 75, .g = 50, .b = 50, .a = 150}, style_data, graphics_quality_label_text_data);
+    // sensitivity label
+    initLabel(&settings_screen->sensitivity_label,
+        (SDL_FRect) {.x = (WINDOW_WIDTH - 800.0f) / 2.0f, .y = 520.0f, .w = 800.0f, .h = 160.0f},
+        (SDL_Color) {.r = 75, .g = 50, .b = 50, .a = 150}, style_data, sensitivity_label_text_data);
+}
+
+static void setAllSettingsScreenLabelTextData(const UserData* user_data, LabelTextData* settings_label_text_data,
+        LabelTextData* fps_label_text_data, LabelTextData* graphics_quality_label_text_data,
+        LabelTextData* sensitivity_label_text_data) {
+
+    /*
+     * consistent data
+     */
+
     const float line_spacing = 0.0f;
     const SDL_Color text_color = {.r = 255, .g = 255, .b = 255, .a = 150};
 
@@ -323,11 +394,8 @@ static void setSettingsScreenLabels(SettingsScreen* settings_screen, const UserD
     float horizontal_text_margin = 0.0f;
     int vertical_text_alignment = ALIGN_CENTER;
     int horizontal_text_alignment = ALIGN_CENTER;
-    initLabelTextData(&text_data, text, FONT_KLARISSA, font_size, line_spacing, vertical_text_margin,
+    setLabelTextData(settings_label_text_data, text, FONT_KLARISSA, font_size, line_spacing, vertical_text_margin,
         horizontal_text_margin, vertical_text_alignment, horizontal_text_alignment, text_color);
-    initLabel(&settings_screen->settings_label,
-        (SDL_FRect) {.x = (WINDOW_WIDTH - 800.0f) / 2.0f, .y = 20.0f, .w = 800.0f, .h = 120.0f},
-        (SDL_Color) {.r = 75, .g = 50, .b = 50, .a = 150}, style_data, text_data);
 
     /*
      * consistent data for all the following labels
@@ -343,14 +411,10 @@ static void setSettingsScreenLabels(SettingsScreen* settings_screen, const UserD
      * fps label
      */
 
-    char fps_label_text[20] = "Max Frame Rate: ";
-    snprintf(fps_label_text, sizeof(fps_label_text), "%s%d",
-        fps_label_text, user_data->frame_rate_cap);
-    initLabelTextData(&text_data, fps_label_text, FONT_KLARISSA, font_size, line_spacing, vertical_text_margin,
-        horizontal_text_margin, vertical_text_alignment, horizontal_text_alignment, text_color);
-    initLabel(&settings_screen->fps_label,
-        (SDL_FRect) {.x = (WINDOW_WIDTH - 800.0f) / 2.0f, .y = 160.0f, .w = 800.0f, .h = 160.0f},
-        (SDL_Color) {.r = 75, .g = 50, .b = 50, .a = 150}, style_data, text_data);
+    char fps_label_text[20];
+    snprintf(fps_label_text, sizeof(fps_label_text), "Max Frame Rate: %d", user_data->frame_rate_cap);
+    setLabelTextData(fps_label_text_data, fps_label_text, FONT_KLARISSA, font_size, line_spacing,
+        vertical_text_margin, horizontal_text_margin, vertical_text_alignment, horizontal_text_alignment, text_color);
 
     /*
      * graphics quality label
@@ -369,24 +433,31 @@ static void setSettingsScreenLabels(SettingsScreen* settings_screen, const UserD
         default:
             break;
     }
-    initLabelTextData(&text_data, text, FONT_KLARISSA, font_size, line_spacing, vertical_text_margin,
-        horizontal_text_margin, vertical_text_alignment, horizontal_text_alignment, text_color);
-    initLabel(&settings_screen->graphics_quality_label,
-        (SDL_FRect) {.x = (WINDOW_WIDTH - 800.0f) / 2.0f, .y = 340.0f, .w = 800.0f, .h = 160.0f},
-        (SDL_Color) {.r = 75, .g = 50, .b = 50, .a = 150}, style_data, text_data);
+    setLabelTextData(graphics_quality_label_text_data, text, FONT_KLARISSA, font_size, line_spacing,
+        vertical_text_margin, horizontal_text_margin, vertical_text_alignment, horizontal_text_alignment, text_color);
 
     /*
      * sensitivity label
      */
 
-    char sensitivity_label_text[17] = "Sensitivity: ";
-    snprintf(sensitivity_label_text, sizeof(sensitivity_label_text), "%s%d",
-        sensitivity_label_text, user_data->sensitivity);
-    initLabelTextData(&text_data, sensitivity_label_text, FONT_KLARISSA, font_size, line_spacing,
+    char sensitivity_label_text[17];
+    snprintf(sensitivity_label_text, sizeof(sensitivity_label_text), "Sensitivity: %d",
+        user_data->sensitivity);
+    setLabelTextData(sensitivity_label_text_data, sensitivity_label_text, FONT_KLARISSA, font_size, line_spacing,
         vertical_text_margin, horizontal_text_margin, vertical_text_alignment, horizontal_text_alignment, text_color);
-    initLabel(&settings_screen->sensitivity_label,
-        (SDL_FRect) {.x = (WINDOW_WIDTH - 800.0f) / 2.0f, .y = 520.0f, .w = 800.0f, .h = 160.0f},
-        (SDL_Color) {.r = 75, .g = 50, .b = 50, .a = 150}, style_data, text_data);
+}
+
+static void resetAllSettingsScreenLabelTextData(const SettingsScreen* settings_screen, const UserData* user_data) {
+    LabelTextData settings_label_text_data;
+    LabelTextData fps_label_text_data;
+    LabelTextData graphics_quality_label_text_data;
+    LabelTextData sensitivity_label_text_data;
+    setAllSettingsScreenLabelTextData(user_data, &settings_label_text_data, &fps_label_text_data,
+        &graphics_quality_label_text_data, &sensitivity_label_text_data);
+    settings_screen->settings_label->text_data = settings_label_text_data;
+    settings_screen->fps_label->text_data = fps_label_text_data;
+    settings_screen->graphics_quality_label->text_data = graphics_quality_label_text_data;
+    settings_screen->sensitivity_label->text_data = sensitivity_label_text_data;
 }
 
 static void setSettingsScreenButtons(SettingsScreen* settings_screen, const UserData* user_data) {
@@ -427,7 +498,7 @@ static void setSettingsScreenButtons(SettingsScreen* settings_screen, const User
     } else {
         text = "Fullscreen: OFF";
     }
-    initLabelTextData(&text_data, text, FONT_KLARISSA, font_size, line_spacing, vertical_text_margin,
+    setLabelTextData(&text_data, text, FONT_KLARISSA, font_size, line_spacing, vertical_text_margin,
         horizontal_text_margin, vertical_text_alignment, horizontal_text_alignment, text_color);
     Label* fullscreen_label;
     initLabel(&fullscreen_label,
@@ -440,7 +511,7 @@ static void setSettingsScreenButtons(SettingsScreen* settings_screen, const User
      */
 
     text = "Back";
-    initLabelTextData(&text_data, text, FONT_KLARISSA, font_size, line_spacing, vertical_text_margin,
+    setLabelTextData(&text_data, text, FONT_KLARISSA, font_size, line_spacing, vertical_text_margin,
         horizontal_text_margin, vertical_text_alignment, horizontal_text_alignment, text_color);
     Label* back_label;
     initLabel(&back_label,
@@ -453,7 +524,7 @@ static void setSettingsScreenButtons(SettingsScreen* settings_screen, const User
      */
 
     text = "Reset";
-    initLabelTextData(&text_data, text, FONT_KLARISSA, font_size, line_spacing, vertical_text_margin,
+    setLabelTextData(&text_data, text, FONT_KLARISSA, font_size, line_spacing, vertical_text_margin,
         horizontal_text_margin, vertical_text_alignment, horizontal_text_alignment, text_color);
     Label* reset_label;
     initLabel(&reset_label,
@@ -466,7 +537,7 @@ static void setSettingsScreenButtons(SettingsScreen* settings_screen, const User
      */
 
     text = "Save";
-    initLabelTextData(&text_data, text, FONT_KLARISSA, font_size, line_spacing, vertical_text_margin,
+    setLabelTextData(&text_data, text, FONT_KLARISSA, font_size, line_spacing, vertical_text_margin,
         horizontal_text_margin, vertical_text_alignment, horizontal_text_alignment, text_color);
     Label* save_label;
     initLabel(&save_label,
@@ -491,7 +562,7 @@ static void setSettingsScreenButtons(SettingsScreen* settings_screen, const User
         .bevel_radius = 0,
         .border_color = {.r = 100, .g = 100, .b = 100, .a = 255}
     };
-    initDefaultLabelTextData(&text_data);
+    setDefaultLabelTextData(&text_data);
     SDL_FRect default_slider_rect = {.x = (WINDOW_WIDTH - 800.0f) / 2.0f + 25.0f, .y = 235.0f, .w = 20.0f, .h = 60.0f};
 
     /*

@@ -31,7 +31,7 @@ typedef struct {
     Button* exit_button;
 }StartScreen;
 
-void initStartScreen(StartScreen** start_screen);
+bool initStartScreen(StartScreen** start_screen);
 
 void setStartScreenTextures(const StartScreen* start_screen, SDL_Renderer* renderer);
 
@@ -52,19 +52,5 @@ ScreenChange startScreenMouseReleased(const StartScreen* start_screen, SDL_FPoin
 void startScreenMouseDragged(const StartScreen* start_screen, SDL_FPoint mouse_pos);
 
 void startScreenMouseMoved(const StartScreen* start_screen, SDL_FPoint mouse_pos);
-
-/*
- *----------------------------------------------------------------------------------------------------------------------
- * Helper Functions
- *----------------------------------------------------------------------------------------------------------------------
- */
-
-static void setStartScreenSurfaces(const StartScreen* start_screen);
-
-static void setStartScreenRects(StartScreen* start_screen);
-
-static void setStartScreenLabels(StartScreen* start_screen);
-
-static void setStartScreenButtons(StartScreen* start_screen);
 
 #endif //AFLICKEROFSTILLNESS_START_SCREEN_H

@@ -1,5 +1,25 @@
 #include "event_handling.h"
 
+static void mouseButtonDown(SDL_Renderer* renderer, EventData* event_data, SDL_Event event,
+    const ScreenData* screen_data, const GameData* game_data);
+
+static void mouseButtonUp(SDL_Renderer* renderer, EventData* event_data, SDL_Event event, ScreenData* screen_data,
+    UserData* user_data, GameData** game_data, bool* program_running, SDL_Window* window);
+
+static void mouseMotion(SDL_Renderer* renderer, const EventData* event_data, SDL_Event event,
+    const ScreenData* screen_data, UserData* user_data, const GameData* game_data);
+
+static void keyDown(EventData* event_data, SDL_Event event, const ScreenData* screen_data, const GameData* game_data);
+
+static void keyUp(SDL_Renderer* renderer, const EventData* event_data, SDL_Event event, ScreenData* screen_data,
+    const UserData* user_data, GameData* game_data, SDL_Window* window);
+
+/*
+ *----------------------------------------------------------------------------------------------------------------------
+ * Function Implementations
+ *----------------------------------------------------------------------------------------------------------------------
+ */
+
 void handleEvents(ScreenData* screen_data, SDL_Renderer* renderer, GameData** game_data, bool* program_running,
         EventData* event_data, UserData* user_data, SDL_Window* window) {
     SDL_Event event;
@@ -30,12 +50,12 @@ void handleEvents(ScreenData* screen_data, SDL_Renderer* renderer, GameData** ga
 }
 
 static void mouseButtonDown(SDL_Renderer* renderer, EventData* event_data, SDL_Event event,
-        const ScreenData* screen_data, GameData* game_data) {
+        const ScreenData* screen_data, const GameData* game_data) {
     SDL_ConvertEventToRenderCoordinates(renderer, &event);
     const SDL_FPoint pt = { .x = event.button.x, .y = event.button.y };
     const bool mouse_in_bounds = pt.x >= 0 && pt.y >= 0 && pt.x <= WINDOW_WIDTH && pt.y <= WINDOW_HEIGHT;
-    event_data->mouse_down = true;
     if (mouse_in_bounds) {
+        event_data->mouse_down = true;
         mousePressed(screen_data, pt, game_data);
         event_data->mouse_down_time = SDL_GetPerformanceCounter();
     }

@@ -19,7 +19,7 @@ typedef struct {
     ButtonColorData color_data;
 }Button;
 
-void initButton(Button** button, Label* label, ButtonColorData color_data);
+bool initButton(Button** button, Label* label, ButtonColorData color_data);
 
 void destroyButton(Button** button);
 

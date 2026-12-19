@@ -5,20 +5,57 @@
 #include "stb_truetype.h"
 #include "painter.h"
 
-void initLabel(Label** label, const SDL_FRect rect, const SDL_Color fill_color, const LabelStyleData style_data,
+static void setLabelText(char label_text[MAX_NUM_LINES][MAX_NUM_CHARS_PER_LINE], const char* original_text,
+    int num_lines);
+
+/*
+ *----------------------------------------------------------------------------------------------------------------------
+ * Static Painting Function Declarations
+ *----------------------------------------------------------------------------------------------------------------------
+ */
+
+static void paintLabelText(SDL_Renderer* renderer, const Label* label);
+
+static void paintLabelRect(SDL_Renderer* renderer, const Label* label);
+
+static void paintBeveledLabelRect(SDL_Renderer* renderer, const Label* label);
+
+static void paintLabelBorder(SDL_Renderer* renderer, const Label* label);
+
+static void paintBeveledLabelBorder(SDL_Renderer* renderer, const Label* label);
+
+/*
+ *----------------------------------------------------------------------------------------------------------------------
+ * Static Text Metric Function Declarations
+ *----------------------------------------------------------------------------------------------------------------------
+ */
+
+static void setLineWidths(float line_widths[MAX_NUM_LINES], const char (*text)[MAX_NUM_CHARS_PER_LINE], int font,
+    int num_lines, float font_size);
+
+static float getLineWidth(const char line[MAX_NUM_CHARS_PER_LINE], float scale, int font);
+
+/*
+ *----------------------------------------------------------------------------------------------------------------------
+ * Function Implementations
+ *----------------------------------------------------------------------------------------------------------------------
+ */
+
+bool initLabel(Label** label, const SDL_FRect rect, const SDL_Color fill_color, const LabelStyleData style_data,
         const LabelTextData text_data) {
     *label = malloc(sizeof(Label));
     if (*label == NULL) {
         printf("Error allocating label\n");
-        return;
+        return false;
     }
     (*label)->rect = rect;
     (*label)->fill_color = fill_color;
     (*label)->style_data = style_data;
     (*label)->text_data = text_data;
+    return true;
 }
 
-void initDefaultLabelTextData(LabelTextData* text_data) {
+void setDefaultLabelTextData(LabelTextData* text_data) {
     text_data->num_lines = 1;
     text_data->font = FONT_KLARISSA;
     text_data->font_size = 0;
@@ -33,10 +70,14 @@ void initDefaultLabelTextData(LabelTextData* text_data) {
     setLineHeight(&text_data->line_height, text_data->font_size, text_data->line_spacing, FONT_KLARISSA);
 }
 
-void initLabelTextData(LabelTextData* text_data, const char* text, const int font, const float font_size,
+void setLabelTextData(LabelTextData* text_data, const char* text, const int font, const float font_size,
         const float line_spacing, const float vertical_text_margin, const float horizontal_text_margin,
         const int vertical_text_alignment, const int horizontal_text_alignment, const SDL_Color text_color) {
     text_data->num_lines = getNumLines(text);
+    if (text_data->num_lines > MAX_NUM_LINES) {
+        printf("Error setting LabelTextData: %d > MAX_NUM_LINES = %d\n", text_data->num_lines, MAX_NUM_LINES);
+        return;
+    }
     text_data->font = font;
     text_data->font_size = font_size;
     text_data->line_spacing = line_spacing;
@@ -55,8 +96,9 @@ void destroyLabel(Label** label) {
     *label = NULL;
 }
 
-static void setLabelText(char label_text[50][100], const char* original_text, const int num_lines) {
-    for (int i = 0; i < 50; i++) {
+static void setLabelText(char label_text[MAX_NUM_LINES][MAX_NUM_CHARS_PER_LINE], const char* original_text,
+        const int num_lines) {
+    for (int i = 0; i < MAX_NUM_LINES; i++) {
         label_text[i][0] = '\0';
     }
     if (num_lines == 0) {
@@ -119,7 +161,8 @@ static void paintLabelText(SDL_Renderer* renderer, const Label* label) {
             p.x = label->rect.x + label->text_data.horizontal_text_margin +
                 (label->rect.w - label->text_data.line_widths[i]) / 2.0f;
         } else {
-            p.x = label->rect.x + label->rect.w - label->text_data.line_widths[i] - label->text_data.horizontal_text_margin;
+            p.x = label->rect.x + label->rect.w - label->text_data.line_widths[i] -
+                label->text_data.horizontal_text_margin;
         }
 
         if (label->text_data.vertical_text_alignment == ALIGN_LEFT) {
@@ -374,8 +417,8 @@ int getNumLines(const char* text) {
     return num_lines;
 }
 
-void setLineWidths(float line_widths[50], const char (*text)[100], const int font, const int num_lines,
-        const float font_size) {
+void setLineWidths(float line_widths[MAX_NUM_LINES], const char (*text)[MAX_NUM_CHARS_PER_LINE], const int font,
+        const int num_lines, const float font_size) {
     float scale;
     if (font == FONT_KLARISSA) {
         scale = stbtt_ScaleForPixelHeight(&g_font_klarissa, font_size);
@@ -387,7 +430,7 @@ void setLineWidths(float line_widths[50], const char (*text)[100], const int fon
     }
 }
 
-static float getLineWidth(const char* line, const float scale, const int font) {
+static float getLineWidth(const char line[MAX_NUM_CHARS_PER_LINE], const float scale, const int font) {
     if (line[0] == '\0' || (font == FONT_KLARISSA && !g_font_buffer_klarissa) ||
             (font == FONT_PIXELOID && !g_font_buffer_pixeloid)) {
         return 0.0f;

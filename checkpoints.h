@@ -16,7 +16,7 @@
 typedef struct CheckpointPage CheckpointPage;
 
 struct CheckpointPage {
-    const Label* page_labels[10];
+    Label* page_labels[10];
     CheckpointPage* prev_page;
     CheckpointPage* next_page;
 };
@@ -40,22 +40,22 @@ typedef struct {
     CheckpointQueueNode* back;
 }CheckpointQueue;
 
-void initPageLabel(Label** label, SDL_FRect rect, const char* text, int alignment, SDL_Color color);
+bool initPageLabel(Label** label, SDL_FRect rect, const char* text, int alignment, SDL_Color color);
 
-void initCheckpointPage(CheckpointPage** checkpoint_page, Label* page_labels[10], CheckpointPage* prev_page,
+bool initCheckpointPage(CheckpointPage** checkpoint_page, Label* page_labels[10], CheckpointPage* prev_page,
     CheckpointPage* next_page);
 
-void destroyCheckpointPage(CheckpointPage* checkpoint_page);
+void destroyCheckpointPage(CheckpointPage** checkpoint_page);
 
-void initCheckpoint(Checkpoint** checkpoint, int x, int y, CheckpointPage* start_page);
+bool initCheckpoint(Checkpoint** checkpoint, int x, int y, CheckpointPage* start_page);
 
 void destroyCheckpoint(Checkpoint** checkpoint);
 
-void initCheckpointQueue(CheckpointQueue** checkpoint_queue);
+bool initCheckpointQueue(CheckpointQueue** checkpoint_queue);
 
 void destroyCheckpointQueue(CheckpointQueue** checkpoint_queue);
 
-void enqueueCheckpoint(CheckpointQueue* queue, Checkpoint* checkpoint);
+bool enqueueCheckpoint(CheckpointQueue* queue, Checkpoint* checkpoint);
 
 Checkpoint* dequeueCheckpoint(CheckpointQueue* queue);
 

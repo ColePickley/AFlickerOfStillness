@@ -5,6 +5,14 @@
 #include <SDL3/SDL_timer.h>
 #include "functions.h"
 
+static void setPlayerVelocity(Player* player);
+
+/*
+ *----------------------------------------------------------------------------------------------------------------------
+ * Function Implementations
+ *----------------------------------------------------------------------------------------------------------------------
+ */
+
 void initKey(Key** key, const int entity_id, const int chunk) {
     *key = malloc(sizeof(Key));
     if (*key == NULL) {
@@ -63,6 +71,9 @@ void destroyPlayer(Player** player) {
     }
     if ((*player)->secondary_weapon != NULL) {
         destroyWeapon(&(*player)->secondary_weapon);
+    }
+    for (int i = 0; i < (*player)->num_keys; i++) {
+        destroyKey(&(*player)->keys[i]);
     }
     free(*player);
     *player = NULL;

@@ -1,6 +1,7 @@
 #ifndef AFLICKEROFSTILLNESS_PAUSE_SCREEN_H
 #define AFLICKEROFSTILLNESS_PAUSE_SCREEN_H
-#include "settings_screen.h"
+#include "button.h"
+#include "../program_data.h"
 
 #define BACKGROUND_TEXTURE_WIDTH 482.0f
 #define BACKGROUND_TEXTURE_HEIGHT 271.125f
@@ -31,7 +32,7 @@ typedef struct {
     Button* exit_button;
 }PauseScreen;
 
-void initPauseScreen(PauseScreen** pause_screen);
+bool initPauseScreen(PauseScreen** pause_screen);
 
 void setPauseScreenTextures(const PauseScreen* pause_screen, SDL_Renderer* renderer);
 
@@ -56,15 +57,5 @@ ScreenChange pauseScreenMouseReleased(const PauseScreen* pause_screen, SDL_FPoin
 void pauseScreenMouseDragged(const PauseScreen* pause_screen, SDL_FPoint mouse_pos);
 
 void pauseScreenMouseMoved(const PauseScreen* pause_screen, SDL_FPoint mouse_pos);
-
-/*
- *----------------------------------------------------------------------------------------------------------------------
- * Helper functions
- *----------------------------------------------------------------------------------------------------------------------
- */
-
-static void setPauseScreenSurfaces(const PauseScreen* pause_screen);
-
-static void setPauseScreenButtons(PauseScreen* pause_screen);
 
 #endif //AFLICKEROFSTILLNESS_PAUSE_SCREEN_H

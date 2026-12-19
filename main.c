@@ -4,7 +4,6 @@
 #include <stdlib.h>
 #include <SDL3/SDL.h>
 
-#include "astar.h"
 #include "constants.h"
 #include "event_handling.h"
 #include "game_updates.h"
@@ -76,7 +75,8 @@ int main() {
     while (program_running) {
         const uint64_t start_time = SDL_GetPerformanceCounter();
         // paint screen
-        paintScreen(screen_data->current_screen, false, screen_data, renderer, game_data, user_data, window);
+        paintScreen(screen_data->current_screen, false, screen_data, renderer, game_data, user_data, window,
+            &program_running);
         // update game
         ScreenChange screen_change = NO_CHANGE;
         if (screen_data->current_screen == GAME_SCREEN) {
@@ -101,7 +101,7 @@ int main() {
         if (frame_count >= 15) {
             end_time = SDL_GetPerformanceCounter();
             time_elapsed = (double) (end_time - start_time) / (double) SDL_GetPerformanceFrequency();
-            printf("\rFPS: %.2f", 1.0 / time_elapsed);
+            // printf("\rFPS: %.2f", 1.0 / time_elapsed);
             fflush(stdout);
             frame_count = 0;
         }

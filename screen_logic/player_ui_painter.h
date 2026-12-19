@@ -17,7 +17,7 @@ typedef struct {
     SDL_Texture* key_textures[MAX_NUM_KEYS];
 }PlayerUIPainter;
 
-void initPlayerUIPainter(PlayerUIPainter** ui_painter, GameData* game_data);
+bool initPlayerUIPainter(PlayerUIPainter** ui_painter, GameData* game_data);
 
 void setPlayerUIPainterTextures(PlayerUIPainter* ui_painter, SDL_Renderer* renderer);
 
@@ -25,30 +25,5 @@ void destroyPlayerUIPainter(PlayerUIPainter** ui_painter);
 
 void paintPlayerUI(PlayerUIPainter* ui_painter, SDL_Renderer* renderer, const Player* player,
     SDL_Texture* const entity_textures[MAX_NUM_MAP_TEXTURES]);
-
-/*
- *----------------------------------------------------------------------------------------------------------------------
- * Helper functions
- *----------------------------------------------------------------------------------------------------------------------
- */
-
-static void paintUpperLeftCorner(SDL_Renderer* renderer, const Player* player,
-    SDL_Texture* const entity_textures[MAX_NUM_MAP_TEXTURES]);
-
-static void paintUpperRightCorner(SDL_Renderer* renderer, const Player* player);
-
-static void paintBottomLeftCorner(const PlayerUIPainter* ui_painter, SDL_Renderer* renderer, const Player* player);
-
-static void paintBottomRightCorner(const PlayerUIPainter* ui_painter, SDL_Renderer* renderer, const Player* player);
-
-static void paintHotbar(const PlayerUIPainter* ui_painter, SDL_Renderer* renderer, const Player* player,
-    SDL_Texture* const entity_textures[MAX_NUM_MAP_TEXTURES]);
-
-static void paintKeys(PlayerUIPainter* ui_painter, SDL_Renderer* renderer, const Player* player,
-    SDL_Texture* const entity_textures[MAX_NUM_MAP_TEXTURES]);
-
-static void setUISurfaces(PlayerUIPainter* ui_painter);
-
-static int setWeaponSurfaces(PlayerUIPainter* ui_painter);
 
 #endif //AFLICKEROFSTILLNESS_PLAYER_UI_PAINTER_H

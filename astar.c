@@ -6,10 +6,72 @@
 #include "functions.h"
 #include "stdlib.h"
 
+/*
+ *----------------------------------------------------------------------------------------------------------------------
+ * Static Node Function Declarations
+ *----------------------------------------------------------------------------------------------------------------------
+ */
+
+static bool initDefaultNode(Node** node);
+
+static void destroyNode(Node** node);
+
+/*
+ *----------------------------------------------------------------------------------------------------------------------
+ * Static Helper Function Declarations
+ *----------------------------------------------------------------------------------------------------------------------
+ */
+
+static void findEntityPath(Entity* entity, const GameData* game_data, const Player* player);
+
+static void setStartAndEndNodes(Node* start_node, Node* end_node, const Entity* entity, const Player* player);
+
+// returns true if the max number of nodes has been reached
+static bool closeNode(Node* node, const Node* end_node, MinHeap* heap, Node* (*closed_nodes)[MAX_NUM_NODES],
+    uint16_t* num_closed_nodes, const GameData* game_data);
+
+// returns true if the max number of nodes has been reached
+static bool addNode(Node* parent, const Node* end_node, MinHeap* heap, Node* const (*closed_nodes)[MAX_NUM_NODES],
+    const uint16_t* num_closed_nodes, const GameData* game_data, SDL_Point direction);
+
+static int getHCost(const Node* new_node, const Node* end_node);
+
+/*
+ *----------------------------------------------------------------------------------------------------------------------
+ * Static Min Heap Function Declarations
+ *----------------------------------------------------------------------------------------------------------------------
+ */
+
+static bool initMinHeap(MinHeap** min_heap);
+
+static void destroyMinHeap(MinHeap** min_heap);
+
+static bool pushNode(MinHeap* min_heap, Node* new_node);
+
+static Node* popNode(MinHeap* min_heap);
+
+static Node* removeNode(MinHeap* min_heap, int node_index);
+
+static void swapNodes(Node** node1, Node** node2);
+
+static void heapSiftUp(MinHeap* min_heap, int index);
+
+static void heapSiftDown(MinHeap* min_heap, int index);
+
+/*
+ *----------------------------------------------------------------------------------------------------------------------
+ * Function Implementations
+ *----------------------------------------------------------------------------------------------------------------------
+ */
+
 static bool initDefaultNode(Node** node) {
+    if (node == NULL) {
+        printf("Failed to initialize default Node: Invalid Node pointer\n");
+        return false;
+    }
     *node = malloc(sizeof(Node));
-    if (node == NULL || *node == NULL) {
-        printf("Failed to allocate Node.\n");
+    if (*node == NULL) {
+        printf("Failed to allocate default Node.\n");
         return false;
     }
     (*node)->parent_node = NULL;
@@ -59,8 +121,8 @@ void setEntityDirection(Entity* entity, const GameData* game_data) {
         .y = (float) fmod(entity->y, 64)
     };
     if (cell_pos.x <= 32 + 8 && cell_pos.x >= 32 - 8 && cell_pos.y <= 32 + 8 && cell_pos.y >= 32 - 8) {
-        setEntityPath(entity, game_data, game_data->player);
-        if (entity->path == NULL) {
+        findEntityPath(entity, game_data, game_data->player);
+        if (entity->path == NULL || entity->path->start_node == NULL || entity->path->start_node->next_node == NULL) {
             entity->last_path_time = SDL_GetTicks();
             return;
         }
@@ -70,13 +132,15 @@ void setEntityDirection(Entity* entity, const GameData* game_data) {
     entity->last_path_time = SDL_GetTicks();
 }
 
-static void setEntityPath(Entity* entity, const GameData* game_data, const Player* player) {
+static void findEntityPath(Entity* entity, const GameData* game_data, const Player* player) {
     if (entity->path != NULL) destroyEntityPath(&entity->path);
     Node* start_node;
+    if (!initDefaultNode(&start_node)) {
+        return;
+    }
     Node* end_node;
-    if (!initDefaultNode(&start_node) || !initDefaultNode(&end_node)) {
+    if (!initDefaultNode(&end_node)) {
         destroyNode(&start_node);
-        destroyNode(&end_node);
         return;
     }
     setStartAndEndNodes(start_node, end_node, entity, player);
@@ -85,16 +149,20 @@ static void setEntityPath(Entity* entity, const GameData* game_data, const Playe
         destroyNode(&end_node);
         return;
     }
-    SDL_Point closed_nodes[MAX_NUM_NODES];
+    Node* closed_nodes[MAX_NUM_NODES];
     uint16_t num_closed_nodes = 0;
     MinHeap* open_nodes;
-    initMinHeap(&open_nodes);
+    if (!initMinHeap(&open_nodes)) {
+        destroyNode(&start_node);
+        destroyNode(&end_node);
+        return;
+    }
     closeNode(start_node, end_node, open_nodes, &closed_nodes, &num_closed_nodes, game_data);
     bool path_found = false;
-    int cycle = 0;
     while (!path_found) {
         Node* current_node = popNode(open_nodes);
         if (current_node == NULL) {
+            for (int i = 0; i < num_closed_nodes; i++) destroyNode(&closed_nodes[i]);
             destroyMinHeap(&open_nodes);
             destroyNode(&end_node);
             return;
@@ -104,13 +172,14 @@ static void setEntityPath(Entity* entity, const GameData* game_data, const Playe
             destroyNode(&end_node);
             end_node = current_node;
         } else if (closeNode(current_node, end_node, open_nodes, &closed_nodes, &num_closed_nodes, game_data)) {
+            for (int i = 0; i < num_closed_nodes; i++) destroyNode(&closed_nodes[i]);
             destroyMinHeap(&open_nodes);
             destroyNode(&end_node);
             return;
         }
-        cycle++;
     }
     initEntityPath(&entity->path, end_node);
+    for (int i = 0; i < num_closed_nodes; i++) destroyNode(&closed_nodes[i]);
     destroyMinHeap(&open_nodes);
 }
 
@@ -130,11 +199,14 @@ static void setStartAndEndNodes(Node* start_node, Node* end_node, const Entity* 
     end_node->f_cost = end_node->g_cost;
 }
 
-static bool closeNode(Node* node, const Node* end_node, MinHeap* heap, SDL_Point (*closed_nodes)[MAX_NUM_NODES],
+static bool closeNode(Node* node, const Node* end_node, MinHeap* heap, Node* (*closed_nodes)[MAX_NUM_NODES],
         uint16_t* num_closed_nodes, const GameData* game_data) {
+    if (*num_closed_nodes >= MAX_NUM_NODES) {
+        destroyNode(&node);
+        return true;
+    }
+    (*closed_nodes)[*num_closed_nodes] = node;
     *num_closed_nodes += 1;
-    if (*num_closed_nodes >= MAX_NUM_NODES) return true;
-    (*closed_nodes)[*num_closed_nodes - 1] = node->pos;
     bool heap_full = false;
     if (addNode(node, end_node, heap, closed_nodes, num_closed_nodes, game_data, (SDL_Point) {.x = 1, .y = -1}))
         heap_full = true;
@@ -155,7 +227,7 @@ static bool closeNode(Node* node, const Node* end_node, MinHeap* heap, SDL_Point
     return heap_full;
 }
 
-static bool addNode(Node* parent, const Node* end_node, MinHeap* heap, const SDL_Point (*closed_nodes)[MAX_NUM_NODES],
+static bool addNode(Node* parent, const Node* end_node, MinHeap* heap, Node* const (*closed_nodes)[MAX_NUM_NODES],
         const uint16_t* num_closed_nodes, const GameData* game_data, const SDL_Point direction) {
     const SDL_Point new_node_pos = {.x = parent->pos.x + direction.x, .y = parent->pos.y + direction.y};
     if (new_node_pos.x < 1 || new_node_pos.y < 1 || new_node_pos.x >= game_data->num_map_cols - 1 ||
@@ -166,7 +238,7 @@ static bool addNode(Node* parent, const Node* end_node, MinHeap* heap, const SDL
         return false;
     }
     for (int i = 0; i < *num_closed_nodes; i++) {
-        if (new_node_pos.x == (*closed_nodes)[i].x && new_node_pos.y == (*closed_nodes)[i].y) {
+        if (new_node_pos.x == (*closed_nodes)[i]->pos.x && new_node_pos.y == (*closed_nodes)[i]->pos.y) {
             return false;
         }
     }
@@ -174,8 +246,11 @@ static bool addNode(Node* parent, const Node* end_node, MinHeap* heap, const SDL
             game_data->map_grid[parent->pos.y + direction.y][parent->pos.x] > 0)) {
         return false;
     }
+    // set new node
     Node* new_node;
-    initDefaultNode(&new_node);
+    if (!initDefaultNode(&new_node)) {
+        return false;
+    }
     new_node->pos = new_node_pos;
     int new_g_cost = parent->g_cost;
     if (direction.x == 0 || direction.y == 0) {
@@ -187,7 +262,24 @@ static bool addNode(Node* parent, const Node* end_node, MinHeap* heap, const SDL
     new_node->h_cost = getHCost(new_node, end_node);
     new_node->f_cost = new_node->g_cost + new_node->h_cost;
     new_node->parent_node = parent;
-    return !pushNode(heap, new_node);
+    // check currently open nodes
+    for (int i = 0; i < heap->size; i++) {
+        Node* node = heap->nodes[i];
+        if (node->pos.x == new_node->pos.x && node->pos.y == new_node->pos.y) {
+            if (node->f_cost < new_node->f_cost) {
+                removeNode(heap, i);
+                destroyNode(&node);
+            } else {
+                destroyNode(&new_node);
+                return false;
+            }
+            break;
+        }
+    }
+    // push new node
+    const bool heap_full = !pushNode(heap, new_node);
+    if (heap_full) destroyNode(&new_node);
+    return heap_full;
 }
 
 static int getHCost(const Node* new_node, const Node* end_node) {
@@ -268,7 +360,7 @@ void destroyEntityPath(EntityPath** path) {
  *----------------------------------------------------------------------------------------------------------------------
  */
 
-bool initMinHeap(MinHeap** min_heap) {
+static bool initMinHeap(MinHeap** min_heap) {
     *min_heap = malloc(sizeof(MinHeap));
     if (*min_heap == NULL) {
         printf("Error allocating memory for MinHeap.\n");
@@ -281,7 +373,7 @@ bool initMinHeap(MinHeap** min_heap) {
     return true;
 }
 
-void destroyMinHeap(MinHeap** min_heap) {
+static void destroyMinHeap(MinHeap** min_heap) {
     for (int i = 0; i < (*min_heap)->size; i++) {
         if ((*min_heap)->nodes[i] != NULL) {
             free((*min_heap)->nodes[i]);
@@ -292,47 +384,77 @@ void destroyMinHeap(MinHeap** min_heap) {
 }
 
 bool pushNode(MinHeap* min_heap, Node* new_node) {
-    if (min_heap->size == MAX_NUM_NODES) { printf("Heap is full.\n"); return false; }
-    int i = min_heap->size++;
-    min_heap->nodes[i] = new_node;
-    while (i > 0) {
-        const int parent = (i - 1) / 2;
-        if (min_heap->nodes[i]->f_cost >= min_heap->nodes[parent]->f_cost) break;
-        swap_nodes(&min_heap->nodes[i], &min_heap->nodes[parent]);
-        i = parent;
-    }
+    if (min_heap->size >= MAX_NUM_NODES) return false;
+
+    min_heap->nodes[min_heap->size] = new_node;
+    heapSiftUp(min_heap, min_heap->size);
+    min_heap->size++;
     return true;
 }
 
 Node* popNode(MinHeap* min_heap) {
-    if (min_heap->size == 0) return NULL;
-    Node* min = min_heap->nodes[0];
+    if (min_heap->size <= 0) return NULL;
+
+    Node* out_node = min_heap->nodes[0];
     min_heap->size--;
-    min_heap->nodes[0] = min_heap->nodes[min_heap->size];
-    min_heap->nodes[min_heap->size] = NULL;          // avoid stale pointers (double free later)
-    int i = 0;
-    while (true) {
-        const int l = 2 * i + 1;
-        const int r = 2 * i + 2;
-        int s = i;
-        if (l < min_heap->size && min_heap->nodes[l]->f_cost < min_heap->nodes[s]->f_cost) s = l;
-        if (r < min_heap->size && min_heap->nodes[r]->f_cost < min_heap->nodes[s]->f_cost) s = r;
-        if (s == i) break;
-        swap_nodes(&min_heap->nodes[i], &min_heap->nodes[s]);
-        i = s;
+    if (min_heap->size > 0) {
+        min_heap->nodes[0] = min_heap->nodes[min_heap->size];
+        heapSiftDown(min_heap, 0);
     }
-    return min;
+    return out_node;
 }
 
-Node* peekNode(const MinHeap* min_heap) {
-    if (min_heap->size == 0) {
-        return NULL;
+Node* removeNode(MinHeap* min_heap, const int node_index) {
+    if (node_index < 0 || node_index >= min_heap->size) return NULL;
+
+    Node* out_node = min_heap->nodes[node_index];
+    min_heap->size--;
+    if (node_index < min_heap->size) {
+        min_heap->nodes[node_index] = min_heap->nodes[min_heap->size];
+        const int parent = (node_index - 1) / 2;
+        if (node_index > 0 && min_heap->nodes[node_index]->f_cost < min_heap->nodes[parent]->f_cost) {
+            heapSiftUp(min_heap, node_index);
+        } else {
+            heapSiftDown(min_heap, node_index);
+        }
     }
-    return min_heap->nodes[0];
+    return out_node;
 }
 
-void swap_nodes(Node** node1, Node** node2) {
+static void swapNodes(Node** node1, Node** node2) {
     Node *temp = *node1;
     *node1 = *node2;
     *node2 = temp;
+}
+
+static void heapSiftUp(MinHeap* min_heap, int index) {
+    while (index > 0) {
+        const int parent = (index - 1) / 2;
+        if (min_heap->nodes[index]->f_cost < min_heap->nodes[parent]->f_cost) {
+            swapNodes(&min_heap->nodes[index], &min_heap->nodes[parent]);
+            index = parent;
+        } else {
+            break;
+        }
+    }
+}
+
+static void heapSiftDown(MinHeap* min_heap, int index) {
+    while (true) {
+        int smallest = index;
+        const int left = 2 * index + 1;
+        const int right = 2 * index + 2;
+        if (left < min_heap->size && min_heap->nodes[left]->f_cost < min_heap->nodes[smallest]->f_cost) {
+            smallest = left;
+        }
+        if (right < min_heap->size && min_heap->nodes[right]->f_cost < min_heap->nodes[smallest]->f_cost) {
+            smallest = right;
+        }
+        if (smallest != index) {
+            swapNodes(&min_heap->nodes[index], &min_heap->nodes[smallest]);
+            index = smallest;
+        } else {
+            break;
+        }
+    }
 }

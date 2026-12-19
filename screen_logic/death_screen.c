@@ -1,12 +1,31 @@
 #include "death_screen.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 #include "../file_handling/map_reader.h"
 #include "../file_handling/save_handling.h"
 #include "../functions.h"
 
-void initDeathScreen(DeathScreen** death_screen) {
+static void setLayer1NewPoint(SDL_FPoint* new_point, uint8_t pt_index, float direction);
+
+static void setLayer2NewPoint(SDL_FPoint* new_point, uint8_t pt_index, float direction);
+
+static void setDeathScreenLabel(DeathScreen* death_screen);
+
+static void setDeathScreenButtons(DeathScreen* death_screen);
+
+/*
+ *----------------------------------------------------------------------------------------------------------------------
+ * Function Implementations
+ *----------------------------------------------------------------------------------------------------------------------
+ */
+
+bool initDeathScreen(DeathScreen** death_screen) {
     *death_screen = malloc(sizeof(DeathScreen));
+    if (*death_screen == NULL) {
+        printf("Failed to allocate Death Screen\n");
+        return false;
+    }
     (*death_screen)->background_surface = SDL_CreateSurface(WINDOW_WIDTH, WINDOW_HEIGHT,
         SDL_PIXELFORMAT_RGBA8888);
     (*death_screen)->background_renderer = SDL_CreateSoftwareRenderer((*death_screen)->background_surface);
@@ -23,12 +42,18 @@ void initDeathScreen(DeathScreen** death_screen) {
     (*death_screen)->last_paint_time = 0;
     setDeathScreenLabel(*death_screen);
     setDeathScreenButtons(*death_screen);
+    return true;
 }
 
 void destroyDeathScreen(DeathScreen** death_screen) {
     if (*death_screen == NULL) return;
-    SDL_DestroySurface((*death_screen)->background_surface);
     SDL_DestroyRenderer((*death_screen)->background_renderer);
+    SDL_DestroySurface((*death_screen)->background_surface);
+    destroyLabel(&(*death_screen)->game_over_label);
+    destroyButton(&(*death_screen)->last_checkpoint_button);
+    destroyButton(&(*death_screen)->exit_button);
+    destroyButton(&(*death_screen)->restart_level_button);
+    destroyButton(&(*death_screen)->settings_button);
     free(*death_screen);
     *death_screen = NULL;
 }
@@ -213,16 +238,24 @@ ScreenChange deathScreenMouseReleased(const DeathScreen* death_screen, const SDL
     if (buttonReleaseCheck(death_screen->last_checkpoint_button, mouse_pos)) {
         screen_change = GAME_SCREEN;
         SDL_SetRenderDrawBlendMode(death_screen->background_renderer, SDL_BLENDMODE_NONE);
+        const uint8_t save_index = (*game_data)->save_index;
+        const uint8_t level_index = (*game_data)->level_index;
         destroyGameData(game_data);
-        initGameData(game_data);
+        if (!initGameData(game_data)) return NO_CHANGE;
+        (*game_data)->save_index = save_index;
+        (*game_data)->level_index = level_index;
         readMap(*game_data);
         loadSave(*game_data);
     }
     if (buttonReleaseCheck(death_screen->restart_level_button, mouse_pos)) {
         screen_change = GAME_SCREEN;
         SDL_SetRenderDrawBlendMode(death_screen->background_renderer, SDL_BLENDMODE_NONE);
+        const uint8_t save_index = (*game_data)->save_index;
+        const uint8_t level_index = (*game_data)->level_index;
         destroyGameData(game_data);
-        initGameData(game_data);
+        if (!initGameData(game_data)) return NO_CHANGE;
+        (*game_data)->save_index = save_index;
+        (*game_data)->level_index = level_index;
         readMap(*game_data);
         writeSave(*game_data);
         loadSave(*game_data);
@@ -328,7 +361,7 @@ static void setDeathScreenLabel(DeathScreen* death_screen) {
     const SDL_Color text_color = {.r = 255, .g = 255, .b = 255, .a = 100};
     LabelTextData resume_label_text_data;
     const char* play_label_text = "GAME OVER";
-    initLabelTextData(&resume_label_text_data, play_label_text, FONT_KLARISSA, font_size, line_spacing,
+    setLabelTextData(&resume_label_text_data, play_label_text, FONT_KLARISSA, font_size, line_spacing,
         vertical_text_margin, horizontal_text_margin, vertical_text_alignment, horizontal_text_alignment, text_color);
     initLabel(&death_screen->game_over_label, (SDL_FRect) {.x = x, .y = y, .w = width, .h = height}, fill_color,
         style_data, resume_label_text_data);
@@ -365,7 +398,7 @@ static void setDeathScreenButtons(DeathScreen* death_screen) {
     //Last checkpoint button
     LabelTextData last_checkpoint_label_text_data;
     const char* last_checkpoint_label_text = "Last Checkpoint";
-    initLabelTextData(&last_checkpoint_label_text_data, last_checkpoint_label_text, FONT_KLARISSA, font_size,
+    setLabelTextData(&last_checkpoint_label_text_data, last_checkpoint_label_text, FONT_KLARISSA, font_size,
         line_spacing, vertical_text_margin, horizontal_text_margin, vertical_text_alignment, horizontal_text_alignment,
         text_color);
     Label* last_checkpoint_label = NULL;
@@ -375,7 +408,7 @@ static void setDeathScreenButtons(DeathScreen* death_screen) {
     //Restart level button
     LabelTextData restart_level_label_text_data;
     const char* restart_level_label_text = "Restart Level";
-    initLabelTextData(&restart_level_label_text_data, restart_level_label_text, FONT_KLARISSA, font_size,
+    setLabelTextData(&restart_level_label_text_data, restart_level_label_text, FONT_KLARISSA, font_size,
         line_spacing, vertical_text_margin, horizontal_text_margin, vertical_text_alignment, horizontal_text_alignment,
         text_color);
     Label* restart_level_label = NULL;
@@ -385,7 +418,7 @@ static void setDeathScreenButtons(DeathScreen* death_screen) {
     //Settings button
     LabelTextData settings_label_text_data;
     const char* settings_label_text = "Settings";
-    initLabelTextData(&settings_label_text_data, settings_label_text, FONT_KLARISSA, font_size, line_spacing,
+    setLabelTextData(&settings_label_text_data, settings_label_text, FONT_KLARISSA, font_size, line_spacing,
         vertical_text_margin, horizontal_text_margin, vertical_text_alignment, horizontal_text_alignment, text_color);
     Label* settings_label = NULL;
     initLabel(&settings_label, (SDL_FRect) {.x = x, .y = y + (height + spacing) * 3, .w = width, .h = height},
@@ -394,7 +427,7 @@ static void setDeathScreenButtons(DeathScreen* death_screen) {
     //Exit button
     LabelTextData exit_text_data;
     const char* exit_text = "Exit";
-    initLabelTextData(&exit_text_data, exit_text, FONT_KLARISSA, font_size, line_spacing, vertical_text_margin,
+    setLabelTextData(&exit_text_data, exit_text, FONT_KLARISSA, font_size, line_spacing, vertical_text_margin,
         horizontal_text_margin, vertical_text_alignment, horizontal_text_alignment, text_color);
     Label* exit_label = NULL;
     initLabel(&exit_label, (SDL_FRect) {.x = x, .y = y + (height + spacing) * 4, .w = width, .h = height},

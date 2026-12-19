@@ -6,10 +6,66 @@
 #include "../functions.h"
 #include "SDL3_image/SDL_image.h"
 
-void initPlayerUIPainter(PlayerUIPainter** ui_painter, GameData* game_data) {
+/*
+ *----------------------------------------------------------------------------------------------------------------------
+ * Static Helper Function Declarations
+ *----------------------------------------------------------------------------------------------------------------------
+ */
+
+static void paintUpperLeftCorner(SDL_Renderer* renderer, const Player* player,
+    SDL_Texture* const entity_textures[MAX_NUM_MAP_TEXTURES]);
+
+static void paintUpperRightCorner(SDL_Renderer* renderer, const Player* player);
+
+static void paintBottomLeftCorner(const PlayerUIPainter* ui_painter, SDL_Renderer* renderer, const Player* player);
+
+static void paintBottomRightCorner(const PlayerUIPainter* ui_painter, SDL_Renderer* renderer, const Player* player);
+
+static void paintKeys(PlayerUIPainter* ui_painter, SDL_Renderer* renderer, const Player* player,
+    SDL_Texture* const entity_textures[MAX_NUM_MAP_TEXTURES]);
+
+static bool setUISurfaces(PlayerUIPainter* ui_painter);
+
+static int setWeaponSurfaces(PlayerUIPainter* ui_painter);
+
+/*
+ *----------------------------------------------------------------------------------------------------------------------
+ * Function Implementations
+ *----------------------------------------------------------------------------------------------------------------------
+ */
+
+bool initPlayerUIPainter(PlayerUIPainter** ui_painter, GameData* game_data) {
     *ui_painter = malloc(sizeof(PlayerUIPainter));
-    setUISurfaces(*ui_painter);
-    setWeaponSurfaces(*ui_painter);
+    if (*ui_painter == NULL) {
+        printf("Failed to allocate player UI painter");
+        return false;
+    }
+    for (int i = 0; i < MAX_NUM_WEAPON_TEXTURES; i++) {
+        (*ui_painter)->weapon_surfaces[i] = NULL;
+        (*ui_painter)->weapon_textures[i] = NULL;
+    }
+    for (int i = 0; i < MAX_NUM_KEYS; i++) {
+        (*ui_painter)->key_surfaces[i] = NULL;
+        (*ui_painter)->key_textures[i] = NULL;
+    }
+    (*ui_painter)->ammo_surface = NULL;
+    (*ui_painter)->ammo_texture = NULL;
+    (*ui_painter)->mag_surface = NULL;
+    (*ui_painter)->mag_texture = NULL;
+    if (!setUISurfaces(*ui_painter)) {
+        printf("Failed to set player UI surfaces\n");
+        destroyPlayerUIPainter(ui_painter);
+        return false;
+    }
+    (*ui_painter)->num_weapon_textures = setWeaponSurfaces(*ui_painter);
+    if ((*ui_painter)->num_weapon_textures == 0) {
+        printf("Failed to set player UI weapon surfaces\n");
+        destroyPlayerUIPainter(ui_painter);
+        return false;
+    }
+    (*ui_painter)->hotbar_weapon1_texture_index = 0;
+    (*ui_painter)->hotbar_weapon2_texture_index = 0;
+    return true;
 }
 
 void setPlayerUIPainterTextures(PlayerUIPainter* ui_painter, SDL_Renderer* renderer) {
@@ -45,14 +101,33 @@ void setPlayerUIPainterTextures(PlayerUIPainter* ui_painter, SDL_Renderer* rende
 }
 
 void destroyPlayerUIPainter(PlayerUIPainter** ui_painter) {
-    for (int i = 0; i < (*ui_painter)->num_weapon_textures; i++) {
-        SDL_DestroyTexture((*ui_painter)->weapon_textures[i]);
+    if (ui_painter == NULL || *ui_painter == NULL) return;
+    for (int i = 0; i < MAX_NUM_WEAPON_TEXTURES; i++) {
+        if ((*ui_painter)->weapon_textures[i] != NULL) {
+            SDL_DestroyTexture((*ui_painter)->weapon_textures[i]);
+        }
+        if ((*ui_painter)->weapon_surfaces[i] != NULL) {
+            SDL_DestroySurface((*ui_painter)->weapon_surfaces[i]);
+        }
     }
-    SDL_DestroyTexture((*ui_painter)->ammo_texture);
-    SDL_DestroyTexture((*ui_painter)->mag_texture);
+    if ((*ui_painter)->ammo_texture != NULL) {
+        SDL_DestroyTexture((*ui_painter)->ammo_texture);
+    }
+    if ((*ui_painter)->ammo_surface != NULL) {
+        SDL_DestroySurface((*ui_painter)->ammo_surface);
+    }
+    if ((*ui_painter)->mag_texture != NULL) {
+        SDL_DestroyTexture((*ui_painter)->mag_texture);
+    }
+    if ((*ui_painter)->mag_surface != NULL) {
+        SDL_DestroySurface((*ui_painter)->mag_surface);
+    }
     for (int i = 0; i < MAX_NUM_KEYS; i++) {
         if ((*ui_painter)->key_textures[i] != NULL) {
             SDL_DestroyTexture((*ui_painter)->key_textures[i]);
+        }
+        if ((*ui_painter)->key_surfaces[i] != NULL) {
+            SDL_DestroySurface((*ui_painter)->key_surfaces[i]);
         }
     }
     free(*ui_painter);
@@ -340,7 +415,7 @@ static void paintKeys(PlayerUIPainter* ui_painter, SDL_Renderer* renderer, const
     }
 }
 
-static void setUISurfaces(PlayerUIPainter* ui_painter) {
+static bool setUISurfaces(PlayerUIPainter* ui_painter) {
     /*
      * Ammo Surface
      */
@@ -354,12 +429,12 @@ static void setUISurfaces(PlayerUIPainter* ui_painter) {
         TEXTURE_RESOLUTION, SDL_SCALEMODE_LINEAR);
     if (!resized_ammo_surface) {
         SDL_Log("Failed to scale surface: %s", SDL_GetError());
-        return;
+        return false;
     }
     SDL_Surface* formatted_ammo_surface = SDL_ConvertSurface(resized_ammo_surface, SDL_PIXELFORMAT_RGBA8888);
     if (!formatted_ammo_surface) {
         SDL_Log("Failed to format surface: %s", SDL_GetError());
-        return;
+        return false;
     }
     // storing and destroying
     ui_painter->ammo_surface = formatted_ammo_surface;
@@ -379,17 +454,18 @@ static void setUISurfaces(PlayerUIPainter* ui_painter) {
         TEXTURE_RESOLUTION, SDL_SCALEMODE_LINEAR);
     if (!resized_mag_surface) {
         SDL_Log("Failed to scale surface: %s", SDL_GetError());
-        return;
+        return false;
     }
     SDL_Surface* formatted_mag_surface = SDL_ConvertSurface(resized_mag_surface, SDL_PIXELFORMAT_RGBA8888);
     if (!formatted_mag_surface) {
         SDL_Log("Failed to format surface: %s", SDL_GetError());
-        return;
+        return false;
     }
     // storing and destroying
     ui_painter->mag_surface = formatted_mag_surface;
     SDL_DestroySurface(mag_surface);
     SDL_DestroySurface(resized_mag_surface);
+    return true;
 }
 
 static int setWeaponSurfaces(PlayerUIPainter* ui_painter) {
@@ -397,7 +473,7 @@ static int setWeaponSurfaces(PlayerUIPainter* ui_painter) {
     const char* base_path = SDL_GetBasePath();
     if (!base_path) {
         SDL_Log("Could not determine base path: %s", SDL_GetError());
-        return -1;
+        return 0;
     }
     char target_dir[512];
     SDL_snprintf(target_dir, sizeof(target_dir), "%sgame_data/textures/player_ui/pov_weapons/", base_path);
@@ -405,16 +481,20 @@ static int setWeaponSurfaces(PlayerUIPainter* ui_painter) {
     char** files = SDL_GlobDirectory(target_dir, NULL, SDL_GLOB_CASEINSENSITIVE, &num_files);
     if (files == NULL) {
         SDL_Log("Failed to list directory: %s", SDL_GetError());
-        return -1;
+        return 0;
     }
     // store images
     ui_painter->num_weapon_textures = 0;
     for (int i = 0; i < num_files; i++) {
-        char surface_index_str[2];
-        strncpy(surface_index_str, files[i], 2);
+        char surface_index_str[3];
+        snprintf(surface_index_str, sizeof(surface_index_str), "%.2s", files[i]);
         char* end_ptr;
         const uint8_t surface_index = (int) strtol(surface_index_str, &end_ptr, 10);
-        ui_painter->weapon_textures[surface_index] = malloc(sizeof(SDL_Texture));
+        if (surface_index < 0 || surface_index >= MAX_NUM_WEAPON_TEXTURES || end_ptr == surface_index_str) {
+            printf("Failed to retrieve valid weapon surface index.\n");
+            SDL_free(files);
+            return 0;
+        }
         // load image
         char full_file_path[1024];
         SDL_snprintf(full_file_path, sizeof(full_file_path), "%s%s", target_dir, files[i]);
@@ -422,7 +502,7 @@ static int setWeaponSurfaces(PlayerUIPainter* ui_painter) {
         if (!surface) {
             SDL_Log("Failed to load image %s: %s", files[i], SDL_GetError());
             SDL_free(files);
-            return -1;
+            return 0;
         }
         // resize image
         SDL_Surface* resized_surface = SDL_ScaleSurface(surface, TEXTURE_RESOLUTION, TEXTURE_RESOLUTION,
@@ -430,13 +510,13 @@ static int setWeaponSurfaces(PlayerUIPainter* ui_painter) {
         if (!resized_surface) {
             SDL_Log("Failed to scale surface: %s", SDL_GetError());
             SDL_free(files);
-            return -1;
+            return 0;
         }
         SDL_Surface* formatted_surface = SDL_ConvertSurface(resized_surface, SDL_PIXELFORMAT_RGBA8888);
         if (!formatted_surface) {
             SDL_Log("Failed to format surface: %s", SDL_GetError());
             SDL_free(files);
-            return -1;
+            return 0;
         }
         // storing and destroying
         ui_painter->weapon_surfaces[surface_index] = formatted_surface;
