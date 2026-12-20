@@ -6,7 +6,7 @@
 #include "painter.h"
 
 static void setLabelText(char label_text[MAX_NUM_LINES][MAX_NUM_CHARS_PER_LINE], const char* original_text,
-    int num_lines);
+                         int num_lines);
 
 /*
  *----------------------------------------------------------------------------------------------------------------------
@@ -103,7 +103,7 @@ static void setLabelText(char label_text[MAX_NUM_LINES][MAX_NUM_CHARS_PER_LINE],
     for (int i = 0; i < MAX_NUM_LINES; i++) {
         label_text[i][0] = '\0';
     }
-    if (num_lines == 0) {
+    if (num_lines == 0 || num_lines > MAX_NUM_LINES) {
         return;
     }
     int line = 0;
@@ -111,7 +111,7 @@ static void setLabelText(char label_text[MAX_NUM_LINES][MAX_NUM_CHARS_PER_LINE],
     for (int i = 0; original_text[i] != '\0' && line < num_lines; i++) {
         if (character == MAX_NUM_CHARS_PER_LINE - 1 && original_text[i] != '\n') {
             label_text[line][character] = '\0';
-            while (original_text[i] != '\n') i++;
+            while (original_text[i] != '\n' && original_text[i] != '\0') i++;
             line++;
             character = 0;
         } else if (original_text[i] == '\n') {
@@ -426,6 +426,9 @@ int getNumLines(const char* text) {
 
 void setLineWidths(float line_widths[MAX_NUM_LINES], const char (*text)[MAX_NUM_CHARS_PER_LINE], const int font,
         const int num_lines, const float font_size) {
+    for (int i = 0; i < MAX_NUM_LINES; i++) {
+        line_widths[i] = 0.0f;
+    }
     if (font == FONT_KLARISSA && !g_font_buffer_klarissa || font == FONT_PIXELOID && !g_font_buffer_pixeloid) {
         return;
     }
@@ -483,6 +486,7 @@ static float getLineWidth(const char line[MAX_NUM_CHARS_PER_LINE], const float s
 }
 
 void setLineHeight(float* line_height, const float font_size, const float line_spacing, const int font) {
+    *line_height = 0.0f;
     if (font == FONT_KLARISSA && !g_font_buffer_klarissa || font == FONT_PIXELOID && !g_font_buffer_pixeloid) {
         return;
     }

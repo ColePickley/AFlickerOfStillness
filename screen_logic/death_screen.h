@@ -1,6 +1,6 @@
 #ifndef AFLICKEROFSTILLNESS_DEATH_SCREEN_H
 #define AFLICKEROFSTILLNESS_DEATH_SCREEN_H
-#include "button.h"
+#include "../painting_logic/button.h"
 #include "../program_data.h"
 
 typedef struct {
@@ -14,12 +14,13 @@ typedef struct {
     double screen_alpha;
     float animation_speed;
     SDL_Surface* background_surface;
+    SDL_Texture* background_texture;
     SDL_Renderer* background_renderer;
     SDL_FPoint last_points_1[4];
     SDL_FPoint last_points_2[4];
 }DeathScreen;
 
-bool initDeathScreen(DeathScreen** death_screen);
+bool initDeathScreen(DeathScreen** death_screen, SDL_Renderer* renderer);
 
 void destroyDeathScreen(DeathScreen** death_screen);
 

@@ -12,7 +12,7 @@ static void mouseMotion(SDL_Renderer* renderer, const EventData* event_data, SDL
 static void keyDown(EventData* event_data, SDL_Event event, const ScreenData* screen_data, const GameData* game_data);
 
 static void keyUp(SDL_Renderer* renderer, const EventData* event_data, SDL_Event event, ScreenData* screen_data,
-    const UserData* user_data, GameData* game_data, SDL_Window* window);
+    const UserData* user_data, GameData* game_data, SDL_Window* window, bool* program_running);
 
 static void windowFocusLost(EventData* event_data, Player* player);
 
@@ -43,7 +43,7 @@ void handleEvents(ScreenData* screen_data, SDL_Renderer* renderer, GameData** ga
                 keyDown(event_data, event, screen_data, *game_data);
                 break;
             case SDL_EVENT_KEY_UP:
-                keyUp(renderer, event_data, event, screen_data, user_data, *game_data, window);
+                keyUp(renderer, event_data, event, screen_data, user_data, *game_data, window, program_running);
                 break;
             case SDL_EVENT_WINDOW_FOCUS_LOST:
                 windowFocusLost(event_data, (*game_data)->player);
@@ -104,14 +104,15 @@ static void keyDown(EventData* event_data, const SDL_Event event, const ScreenDa
 }
 
 static void keyUp(SDL_Renderer* renderer, const EventData* event_data, const SDL_Event event, ScreenData* screen_data,
-        const UserData* user_data, GameData* game_data, SDL_Window* window) {
+        const UserData* user_data, GameData* game_data, SDL_Window* window, bool* program_running) {
     keyReleased(screen_data, event.key.key, game_data);
     if (event.key.key == event_data->current_keycode) {
         const uint64_t key_up_time = SDL_GetPerformanceCounter();
         const double time_elapsed = (double) (key_up_time - event_data->key_press_time) /
             (double) SDL_GetPerformanceFrequency();
         if (time_elapsed < 0.2) {
-            keyClicked(screen_data, event_data->current_keycode, renderer, game_data, user_data, window);
+            keyClicked(screen_data, event_data->current_keycode, renderer, game_data, user_data, window,
+                program_running);
         }
     }
 }

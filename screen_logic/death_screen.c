@@ -10,9 +10,9 @@ static void setLayer1NewPoint(SDL_FPoint* new_point, uint8_t pt_index, float dir
 
 static void setLayer2NewPoint(SDL_FPoint* new_point, uint8_t pt_index, float direction);
 
-static void setDeathScreenLabel(DeathScreen* death_screen);
+static bool setDeathScreenLabel(DeathScreen* death_screen);
 
-static void setDeathScreenButtons(DeathScreen* death_screen);
+static bool setDeathScreenButtons(DeathScreen* death_screen);
 
 /*
  *----------------------------------------------------------------------------------------------------------------------
@@ -20,12 +20,13 @@ static void setDeathScreenButtons(DeathScreen* death_screen);
  *----------------------------------------------------------------------------------------------------------------------
  */
 
-bool initDeathScreen(DeathScreen** death_screen) {
+bool initDeathScreen(DeathScreen** death_screen, SDL_Renderer* renderer) {
     *death_screen = malloc(sizeof(DeathScreen));
     if (*death_screen == NULL) {
         printf("Failed to allocate Death Screen\n");
         return false;
     }
+
     (*death_screen)->background_surface = SDL_CreateSurface(WINDOW_WIDTH, WINDOW_HEIGHT,
         SDL_PIXELFORMAT_RGBA8888);
     if ((*death_screen)->background_surface == NULL) {
@@ -34,6 +35,7 @@ bool initDeathScreen(DeathScreen** death_screen) {
         *death_screen = NULL;
         return false;
     }
+
     (*death_screen)->background_renderer = SDL_CreateSoftwareRenderer((*death_screen)->background_surface);
     if ((*death_screen)->background_renderer == NULL) {
         printf("Failed to create background renderer\n");
@@ -43,6 +45,19 @@ bool initDeathScreen(DeathScreen** death_screen) {
         return false;
     }
     SDL_SetRenderDrawBlendMode((*death_screen)->background_renderer, SDL_BLENDMODE_BLEND);
+
+    (*death_screen)->background_texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA8888,
+        SDL_TEXTUREACCESS_STREAMING, WINDOW_WIDTH, WINDOW_HEIGHT);
+    if ((*death_screen)->background_texture == NULL) {
+        printf("Failed to create background texture\n");
+        SDL_DestroyRenderer((*death_screen)->background_renderer);
+        SDL_DestroySurface((*death_screen)->background_surface);
+        free(*death_screen);
+        *death_screen = NULL;
+        return false;
+    }
+    SDL_SetTextureBlendMode((*death_screen)->background_texture, SDL_BLENDMODE_BLEND);
+
     (*death_screen)->last_points_1[0] = (SDL_FPoint) {.x = 0.0f, .y = 0.0f};
     (*death_screen)->last_points_1[1] = (SDL_FPoint) {.x = WINDOW_WIDTH, .y = 0.0f};
     (*death_screen)->last_points_1[2] = (SDL_FPoint) {.x = WINDOW_WIDTH, .y = WINDOW_HEIGHT};
@@ -53,14 +68,30 @@ bool initDeathScreen(DeathScreen** death_screen) {
     (*death_screen)->last_points_2[3] = (SDL_FPoint) {.x = 0.0f, .y = WINDOW_HEIGHT};
     (*death_screen)->do_entrance_animation = false;
     (*death_screen)->last_paint_time = 0;
-    setDeathScreenLabel(*death_screen);
-    setDeathScreenButtons(*death_screen);
+    if (!setDeathScreenLabel(*death_screen)) {
+        SDL_DestroyRenderer((*death_screen)->background_renderer);
+        SDL_DestroyTexture((*death_screen)->background_texture);
+        SDL_DestroySurface((*death_screen)->background_surface);
+        free(*death_screen);
+        *death_screen = NULL;
+        return false;
+    }
+    if (!setDeathScreenButtons(*death_screen)) {
+        SDL_DestroyRenderer((*death_screen)->background_renderer);
+        SDL_DestroyTexture((*death_screen)->background_texture);
+        SDL_DestroySurface((*death_screen)->background_surface);
+        destroyLabel(&(*death_screen)->game_over_label);
+        free(*death_screen);
+        *death_screen = NULL;
+        return false;
+    }
     return true;
 }
 
 void destroyDeathScreen(DeathScreen** death_screen) {
     if (*death_screen == NULL) return;
     SDL_DestroyRenderer((*death_screen)->background_renderer);
+    SDL_DestroyTexture((*death_screen)->background_texture);
     SDL_DestroySurface((*death_screen)->background_surface);
     destroyLabel(&(*death_screen)->game_over_label);
     destroyButton(&(*death_screen)->last_checkpoint_button);
@@ -120,10 +151,12 @@ ScreenChange paintDeathScreen(DeathScreen* death_screen, SDL_Renderer* renderer,
         }
     }
 
-    SDL_Texture* texture = SDL_CreateTextureFromSurface(renderer, death_screen->background_surface);
-    SDL_RenderTexture(renderer, texture, NULL,
+    if (!SDL_UpdateTexture(death_screen->background_texture, NULL, death_screen->background_surface->pixels,
+            death_screen->background_surface->pitch)) {
+        SDL_Log("Failed to update texture: %s", SDL_GetError());
+    }
+    SDL_RenderTexture(renderer, death_screen->background_texture, NULL,
         &(SDL_FRect) {.x = 0.0f, .y = 0.0f, .w = WINDOW_WIDTH, .h = WINDOW_HEIGHT});
-    SDL_DestroyTexture(texture);
 
     /*
      * Draw buttons and labels
@@ -154,7 +187,8 @@ ScreenChange paintDeathScreen(DeathScreen* death_screen, SDL_Renderer* renderer,
 }
 
 void doPrimaryAnimation(DeathScreen* death_screen) {
-    const int iterations = 100;
+    const uint64_t time_elapsed = SDL_GetTicks() - death_screen->last_paint_time;
+    const int iterations = (int) time_elapsed * 4;
 
     /*
      * Layer 1
@@ -356,7 +390,7 @@ static void setLayer2NewPoint(SDL_FPoint* new_point, const uint8_t pt_index, con
     }
 }
 
-static void setDeathScreenLabel(DeathScreen* death_screen) {
+static bool setDeathScreenLabel(DeathScreen* death_screen) {
     const float x = (WINDOW_WIDTH - 800.0f) / 2.0f;
     const float y = 90.0f;
     const float width = 800.0f;
@@ -376,11 +410,11 @@ static void setDeathScreenLabel(DeathScreen* death_screen) {
     const char* play_label_text = "GAME OVER";
     setLabelTextData(&resume_label_text_data, play_label_text, FONT_KLARISSA, font_size, line_spacing,
         vertical_text_margin, horizontal_text_margin, vertical_text_alignment, horizontal_text_alignment, text_color);
-    initLabel(&death_screen->game_over_label, (SDL_FRect) {.x = x, .y = y, .w = width, .h = height}, fill_color,
+    return initLabel(&death_screen->game_over_label, (SDL_FRect) {.x = x, .y = y, .w = width, .h = height}, fill_color,
         style_data, resume_label_text_data);
 }
 
-static void setDeathScreenButtons(DeathScreen* death_screen) {
+static bool setDeathScreenButtons(DeathScreen* death_screen) {
     //consistent data
     const float x = (WINDOW_WIDTH - 800.0f) / 2.0f;
     const float y = 90.0f;
@@ -415,9 +449,14 @@ static void setDeathScreenButtons(DeathScreen* death_screen) {
         line_spacing, vertical_text_margin, horizontal_text_margin, vertical_text_alignment, horizontal_text_alignment,
         text_color);
     Label* last_checkpoint_label = NULL;
-    initLabel(&last_checkpoint_label, (SDL_FRect) {.x = x, .y = y + height + spacing, .w = width, .h = height},
-        fill_color, style_data, last_checkpoint_label_text_data);
-    initButton(&death_screen->last_checkpoint_button, last_checkpoint_label, color_data);
+    if (!initLabel(&last_checkpoint_label, (SDL_FRect) {.x = x, .y = y + height + spacing, .w = width, .h = height},
+            fill_color, style_data, last_checkpoint_label_text_data)) {
+        return false;
+    }
+    if (!initButton(&death_screen->last_checkpoint_button, last_checkpoint_label, color_data)) {
+        destroyLabel(&last_checkpoint_label);
+        return false;
+    }
     //Restart level button
     LabelTextData restart_level_label_text_data;
     const char* restart_level_label_text = "Restart Level";
@@ -425,25 +464,53 @@ static void setDeathScreenButtons(DeathScreen* death_screen) {
         line_spacing, vertical_text_margin, horizontal_text_margin, vertical_text_alignment, horizontal_text_alignment,
         text_color);
     Label* restart_level_label = NULL;
-    initLabel(&restart_level_label, (SDL_FRect) {.x = x, .y = y + (height + spacing) * 2, .w = width, .h = height},
-        fill_color, style_data, restart_level_label_text_data);
-    initButton(&death_screen->restart_level_button, restart_level_label, color_data);
+    if (!initLabel(&restart_level_label, (SDL_FRect) {.x = x, .y = y + (height + spacing) * 2, .w = width, .h = height},
+            fill_color, style_data, restart_level_label_text_data)) {
+        destroyButton(&death_screen->last_checkpoint_button);
+        return false;
+    }
+    if (!initButton(&death_screen->restart_level_button, restart_level_label, color_data)) {
+        destroyButton(&death_screen->last_checkpoint_button);
+        destroyLabel(&restart_level_label);
+        return false;
+    }
     //Settings button
     LabelTextData settings_label_text_data;
     const char* settings_label_text = "Settings";
     setLabelTextData(&settings_label_text_data, settings_label_text, FONT_KLARISSA, font_size, line_spacing,
         vertical_text_margin, horizontal_text_margin, vertical_text_alignment, horizontal_text_alignment, text_color);
     Label* settings_label = NULL;
-    initLabel(&settings_label, (SDL_FRect) {.x = x, .y = y + (height + spacing) * 3, .w = width, .h = height},
-        fill_color, style_data, settings_label_text_data);
-    initButton(&death_screen->settings_button, settings_label, color_data);
+    if (!initLabel(&settings_label, (SDL_FRect) {.x = x, .y = y + (height + spacing) * 3, .w = width, .h = height},
+            fill_color, style_data, settings_label_text_data)) {
+        destroyButton(&death_screen->last_checkpoint_button);
+        destroyButton(&death_screen->restart_level_button);
+        return false;
+    }
+    if (!initButton(&death_screen->settings_button, settings_label, color_data)) {
+        destroyButton(&death_screen->last_checkpoint_button);
+        destroyButton(&death_screen->restart_level_button);
+        destroyLabel(&settings_label);
+        return false;
+    }
     //Exit button
     LabelTextData exit_text_data;
     const char* exit_text = "Exit";
     setLabelTextData(&exit_text_data, exit_text, FONT_KLARISSA, font_size, line_spacing, vertical_text_margin,
         horizontal_text_margin, vertical_text_alignment, horizontal_text_alignment, text_color);
     Label* exit_label = NULL;
-    initLabel(&exit_label, (SDL_FRect) {.x = x, .y = y + (height + spacing) * 4, .w = width, .h = height},
-        fill_color, style_data, exit_text_data);
-    initButton(&death_screen->exit_button, exit_label, color_data);
+    if (!initLabel(&exit_label, (SDL_FRect) {.x = x, .y = y + (height + spacing) * 4, .w = width, .h = height},
+            fill_color, style_data, exit_text_data)) {
+        destroyButton(&death_screen->last_checkpoint_button);
+        destroyButton(&death_screen->restart_level_button);
+        destroyButton(&death_screen->settings_button);
+        return false;
+    }
+    if (!initButton(&death_screen->exit_button, exit_label, color_data)) {
+        destroyButton(&death_screen->last_checkpoint_button);
+        destroyButton(&death_screen->restart_level_button);
+        destroyButton(&death_screen->settings_button);
+        destroyLabel(&exit_label);
+        return false;
+    }
+    return true;
 }

@@ -82,6 +82,7 @@ bool setPlayerUIPainterTextures(PlayerUIPainter* ui_painter, SDL_Renderer* rende
     SDL_Texture* mag_texture = SDL_CreateTextureFromSurface(renderer, ui_painter->mag_surface);
     if (!mag_texture) {
         SDL_Log("Failed to create texture: %s", SDL_GetError());
+        SDL_DestroyTexture(ammo_texture);
         return false;
     }
     SDL_SetTextureScaleMode(mag_texture, SDL_SCALEMODE_NEAREST);
@@ -92,6 +93,9 @@ bool setPlayerUIPainterTextures(PlayerUIPainter* ui_painter, SDL_Renderer* rende
         SDL_Texture* texture = SDL_CreateTextureFromSurface(renderer, ui_painter->weapon_surfaces[i]);
         if (!texture) {
             SDL_Log("Failed to create texture: %s", SDL_GetError());
+            SDL_DestroyTexture(ammo_texture);
+            SDL_DestroyTexture(mag_texture);
+            for (int j = 0; j < i; j++) SDL_DestroyTexture(ui_painter->weapon_textures[j]);
             return false;
         }
         SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
@@ -424,6 +428,7 @@ static bool setUISurfaces(PlayerUIPainter* ui_painter) {
     SDL_Surface* ammo_surface = IMG_Load("game_data/textures/player_ui/hotbar/Ammo.png");
     if (!ammo_surface) {
         SDL_Log("Failed to load image: %s", SDL_GetError());
+        return false;
     }
     // resize image
     SDL_Surface* resized_ammo_surface = SDL_ScaleSurface(ammo_surface, TEXTURE_RESOLUTION,
@@ -452,18 +457,22 @@ static bool setUISurfaces(PlayerUIPainter* ui_painter) {
     SDL_Surface* mag_surface = IMG_Load("game_data/textures/player_ui/hotbar/Magazine.png");
     if (!mag_surface) {
         SDL_Log("Failed to load image: %s", SDL_GetError());
+        SDL_DestroySurface(ui_painter->ammo_surface);
+        return false;
     }
     // resize image
     SDL_Surface* resized_mag_surface = SDL_ScaleSurface(mag_surface, TEXTURE_RESOLUTION,
         TEXTURE_RESOLUTION, SDL_SCALEMODE_LINEAR);
     if (!resized_mag_surface) {
         SDL_Log("Failed to scale surface: %s", SDL_GetError());
+        SDL_DestroySurface(ui_painter->ammo_surface);
         SDL_DestroySurface(mag_surface);
         return false;
     }
     SDL_Surface* formatted_mag_surface = SDL_ConvertSurface(resized_mag_surface, SDL_PIXELFORMAT_RGBA8888);
     if (!formatted_mag_surface) {
         SDL_Log("Failed to format surface: %s", SDL_GetError());
+        SDL_DestroySurface(ui_painter->ammo_surface);
         SDL_DestroySurface(mag_surface);
         SDL_DestroySurface(resized_mag_surface);
         return false;

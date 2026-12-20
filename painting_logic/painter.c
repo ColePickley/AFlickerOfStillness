@@ -24,9 +24,22 @@ bool initPainter(void) {
         return false;
     }
 
-    fseek(font_file_1, 0, SEEK_END);
+    if (fseek(font_file_1, 0, SEEK_END) != 0) {
+        SDL_Log("Failed to seek to end of font file: %s", strerror(errno));
+        fclose(font_file_1);
+        return false;
+    }
     const long size_1 = ftell(font_file_1);
-    fseek(font_file_1, 0, SEEK_SET);
+    if (size_1 < 0) {
+        SDL_Log("Failed to determine font file size: %s", strerror(errno));
+        fclose(font_file_1);
+        return false;
+    }
+    if (fseek(font_file_1, 0, SEEK_SET) != 0) {
+        SDL_Log("Failed to rewind font file: %s", strerror(errno));
+        fclose(font_file_1);
+        return false;
+    }
 
     g_font_buffer_klarissa = malloc(size_1);
     if (!g_font_buffer_klarissa) {
@@ -58,9 +71,28 @@ bool initPainter(void) {
         return false;
     }
 
-    fseek(font_file_2, 0, SEEK_END);
+    if (fseek(font_file_2, 0, SEEK_END) != 0) {
+        SDL_Log("Failed to seek to end of font file: %s", strerror(errno));
+        free(g_font_buffer_klarissa);
+        g_font_buffer_klarissa = NULL;
+        fclose(font_file_2);
+        return false;
+    }
     const long size_2 = ftell(font_file_2);
-    fseek(font_file_2, 0, SEEK_SET);
+    if (size_2 < 0) {
+        SDL_Log("Failed to determine font file size: %s", strerror(errno));
+        free(g_font_buffer_klarissa);
+        g_font_buffer_klarissa = NULL;
+        fclose(font_file_2);
+        return false;
+    }
+    if (fseek(font_file_2, 0, SEEK_SET) != 0) {
+        SDL_Log("Failed to rewind font file: %s", strerror(errno));
+        free(g_font_buffer_klarissa);
+        g_font_buffer_klarissa = NULL;
+        fclose(font_file_2);
+        return false;
+    }
 
     g_font_buffer_pixeloid = malloc(size_2);
     if (!g_font_buffer_pixeloid) {
@@ -98,6 +130,9 @@ void destroyPainter(void) {
 }
 
 void paintPolygon(SDL_Renderer* renderer, const int num_pts, const SDL_FPoint points[num_pts], const SDL_Color color) {
+    if (renderer == NULL || points == NULL || num_pts < 3) {
+        return;
+    }
     SDL_Vertex pts[num_pts];
     for (int i = 0; i < num_pts; i++) {
         pts[i].position = points[i];

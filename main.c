@@ -14,6 +14,7 @@ int main(void) {
     /*
      * Initialize SDL
      */
+
     if (!SDL_Init(SDL_INIT_VIDEO)) {
         SDL_Log("SDL could not initialize! Error: %s", SDL_GetError());
         return 1;
@@ -111,7 +112,7 @@ int main(void) {
             screen_change = updateGame(game_data, window);
         }
         if (screen_change != NO_CHANGE) {
-            changeScreen(screen_data, screen_change, renderer, game_data, user_data, window);
+            changeScreen(screen_data, screen_change, renderer, game_data, user_data, window, &program_running);
         }
         // event handling
         handleEvents(screen_data, renderer, &game_data, &program_running, &event_data, user_data, window);
@@ -129,7 +130,7 @@ int main(void) {
         if (frame_count >= 15) {
             end_time = SDL_GetPerformanceCounter();
             time_elapsed = (double) (end_time - start_time) / (double) SDL_GetPerformanceFrequency();
-            // printf("\rFPS: %.2f", 1.0 / time_elapsed);
+            printf("\rFPS: %.2f", 1.0 / time_elapsed);
             fflush(stdout);
             frame_count = 0;
         }

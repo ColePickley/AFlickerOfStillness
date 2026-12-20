@@ -92,6 +92,7 @@ static void destroyNode(Node** node) {
 }
 
 void setEntityDirection(Entity* entity, const GameData* game_data) {
+    if (entity == NULL || game_data == NULL || game_data->player == NULL) return;
     if (entity->last_path_time == 0) {
         entity->last_path_time = SDL_GetTicks();
     }
@@ -117,10 +118,13 @@ void setEntityDirection(Entity* entity, const GameData* game_data) {
     }
 
     const SDL_FPoint cell_pos = {
-        .x = (float) fmod(entity->x, 64),
-        .y = (float) fmod(entity->y, 64)
+        .x = (float) fmod(entity->x, GRID_SIZE),
+        .y = (float) fmod(entity->y, GRID_SIZE)
     };
-    if (cell_pos.x <= 32 + 8 && cell_pos.x >= 32 - 8 && cell_pos.y <= 32 + 8 && cell_pos.y >= 32 - 8) {
+    const float cell_center = GRID_SIZE / 2.0f;
+    const float offset = 8.0f;
+    if (cell_pos.x <= cell_center + offset && cell_pos.x >= cell_center - offset &&
+            cell_pos.y <= cell_center + offset && cell_pos.y >= cell_center - offset) {
         findEntityPath(entity, game_data, game_data->player);
         if (entity->path == NULL || entity->path->start_node == NULL || entity->path->start_node->next_node == NULL) {
             entity->last_path_time = SDL_GetTicks();
@@ -157,7 +161,12 @@ static void findEntityPath(Entity* entity, const GameData* game_data, const Play
         destroyNode(&end_node);
         return;
     }
-    closeNode(start_node, end_node, open_nodes, &closed_nodes, &num_closed_nodes, game_data);
+    if (closeNode(start_node, end_node, open_nodes, &closed_nodes, &num_closed_nodes, game_data)) {
+        for (int i = 0; i < num_closed_nodes; i++) destroyNode(&closed_nodes[i]);
+        destroyMinHeap(&open_nodes);
+        destroyNode(&end_node);
+        return;
+    }
     bool path_found = false;
     while (!path_found) {
         Node* current_node = popNode(open_nodes);
@@ -295,12 +304,16 @@ static int getHCost(const Node* new_node, const Node* end_node) {
  */
 
 bool initEntityPath(EntityPath** path, const Node* end_node) {
+    if (path == NULL || end_node == NULL) {
+        return false;
+    }
+    *path = NULL;
     *path = malloc(sizeof(EntityPath));
     if (*path == NULL) {
         printf("Error allocating memory for EntityPath.\n");
         return false;
     }
-    uint16_t size = 0;
+    uint16_t size = 1;
     const Node* current_node = end_node;
     while (current_node->parent_node != NULL) {
         size++;
@@ -315,12 +328,12 @@ bool initEntityPath(EntityPath** path, const Node* end_node) {
     (*path)->size = size;
     (*path)->start_node = start_path_node;
     PathNode* current_path_node = start_path_node;
-    for (int i = size; i >= 0; i--) {
+    for (int i = size - 1; i >= 0; i--) {
         current_node = end_node;
         for (int j = 0; j < i; j++) {
             current_node = current_node->parent_node;
         }
-        if (i == size) {
+        if (i == size - 1) {
             current_path_node->pos = current_node->pos;
             current_path_node->next_node = NULL;
         } else {
@@ -375,15 +388,14 @@ static bool initMinHeap(MinHeap** min_heap) {
 
 static void destroyMinHeap(MinHeap** min_heap) {
     for (int i = 0; i < (*min_heap)->size; i++) {
-        if ((*min_heap)->nodes[i] != NULL) {
-            free((*min_heap)->nodes[i]);
-        }
+        destroyNode(&(*min_heap)->nodes[i]);
     }
     free(*min_heap);
     *min_heap = NULL;
 }
 
 bool pushNode(MinHeap* min_heap, Node* new_node) {
+    if (min_heap == NULL || new_node == NULL) return false;
     if (min_heap->size >= MAX_NUM_NODES) return false;
 
     min_heap->nodes[min_heap->size] = new_node;
@@ -393,6 +405,7 @@ bool pushNode(MinHeap* min_heap, Node* new_node) {
 }
 
 Node* popNode(MinHeap* min_heap) {
+    if (min_heap == NULL) return NULL;
     if (min_heap->size <= 0) return NULL;
 
     Node* out_node = min_heap->nodes[0];
@@ -405,6 +418,7 @@ Node* popNode(MinHeap* min_heap) {
 }
 
 Node* removeNode(MinHeap* min_heap, const int node_index) {
+    if (min_heap == NULL) return NULL;
     if (node_index < 0 || node_index >= min_heap->size) return NULL;
 
     Node* out_node = min_heap->nodes[node_index];

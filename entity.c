@@ -1,10 +1,12 @@
 #include "entity.h"
 
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <SDL3/SDL_timer.h>
 #include <math.h>
+
 #include "astar.h"
 #include "functions.h"
 
@@ -97,10 +99,11 @@ void moveEnemy(Entity* entity, int (*map_grid)[MAX_MAP_SIZE][MAX_MAP_SIZE], Enti
         entity->last_move_time = SDL_GetTicks();
         return;
     }
-    if (entity->path == NULL || entity->path->start_node == NULL || entity->path->start_node->next_node == NULL) {
+    if (entity->x_direction == 0.0 && entity->y_direction == 0.0) {
         entity->last_move_time = SDL_GetTicks();
         return;
     }
+
     const uint64_t time_elapsed = SDL_GetTicks() - entity->last_move_time;
     const double speed = (double) time_elapsed / 300.0;
     const uint64_t force_move_time_elapsed = SDL_GetTicks() - entity->last_force_move_time;
@@ -110,8 +113,8 @@ void moveEnemy(Entity* entity, int (*map_grid)[MAX_MAP_SIZE][MAX_MAP_SIZE], Enti
         delta_y = entity->y_direction * speed * entity->speed;
     } else {
         const double diagonal_speed = speed * entity->speed / sqrt(2.0);
-        delta_x = entity->x_direction * diagonal_speed * entity->speed;
-        delta_y = entity->y_direction * diagonal_speed * entity->speed;
+        delta_x = entity->x_direction * diagonal_speed;
+        delta_y = entity->y_direction * diagonal_speed;
     }
     // check if there is another enemy it's going to collide with
     if (!entity->force_move) {
@@ -175,7 +178,7 @@ void moveProjectile(Entity* entity, int (*map_grid)[MAX_MAP_SIZE][MAX_MAP_SIZE],
 
 int enemyMeleeAttack(Entity* entity) {
     const uint64_t time_elapsed = SDL_GetTicks() - entity->last_melee_attack_time;
-    if (time_elapsed < entity->melee_cool_down) return 0;
+    if (time_elapsed < (uint64_t) entity->melee_cool_down) return 0;
     entity->last_melee_attack_time = SDL_GetTicks();
     return entity->melee_damage;
 }
@@ -267,5 +270,5 @@ static bool setEntityData(Entity* entity) {
         }
     }
     fclose(file);
-    return true;
+    return entity_set;
 }

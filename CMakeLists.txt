@@ -44,10 +44,17 @@ FetchContent_MakeAvailable(sdl3_image)
 #-----------------------------------------------------------------------------------------------------------------------
 
 file(GLOB SOURCE_FILES_ROOT CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*.c")
+file(GLOB_RECURSE SOURCE_FILES_PAINTING_LOGIC CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/painting_logic/*.c")
 file(GLOB_RECURSE SOURCE_FILES_SCREEN_LOGIC CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/screen_logic/*.c")
 file(GLOB_RECURSE SOURCE_FILES_FILE_HANDLING CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/file_handling/*.c")
 
-set(SOURCE_FILES ${SOURCE_FILES_ROOT} ${SOURCE_FILES_SCREEN_LOGIC} ${SOURCE_FILES_FILE_HANDLING})
+set(
+    SOURCE_FILES
+    ${SOURCE_FILES_ROOT}
+    ${SOURCE_FILES_PAINTING_LOGIC}
+    ${SOURCE_FILES_SCREEN_LOGIC}
+    ${SOURCE_FILES_FILE_HANDLING}
+)
 
 #-----------------------------------------------------------------------------------------------------------------------
 # Define Project Executable

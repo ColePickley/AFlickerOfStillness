@@ -38,6 +38,15 @@ static void updatePlayer(GameData* game_data) {
     if (game_data->player->last_update_time == 0) {
         game_data->player->last_update_time = SDL_GetTicks();
     }
+
+    if (game_data->player->checkpoint_active) {
+        game_data->player->x_velocity = 0.0;
+        game_data->player->y_velocity = 0.0;
+        game_data->player->is_sprinting = false;
+        game_data->player->last_update_time = SDL_GetTicks();
+        return;
+    }
+
     movePlayer(game_data->player, &game_data->map_grid);
     bool is_moving = false;
     if (game_data->player->x_velocity != 0.0 || game_data->player->y_velocity != 0.0) {
@@ -89,6 +98,10 @@ static void checkpointCheck(GameData* game_data, SDL_Window* window) {
             }
         }
         if (new_checkpoint) {
+            if (game_data->num_hit_checkpoints >= MAX_NUM_CHECKPOINTS) {
+                SDL_Log("Maximum checkpoint history reached.");
+                return;
+            }
             game_data->num_hit_checkpoints++;
             writeSave(game_data);
             game_data->player->checkpoint_active = true;
@@ -206,7 +219,7 @@ static void updateEntities(GameData* game_data) {
         const double distance = hypot(entity->x - game_data->player->x, entity->y - game_data->player->y);
         if (distance > entity->projectile_range) continue;
         const uint64_t time_elapsed = SDL_GetTicks() - entity->last_ranged_attack_time;
-        if (time_elapsed > entity->projectile_cool_down) {
+        if (time_elapsed > (uint64_t) entity->projectile_cool_down) {
             entity->last_ranged_attack_time = SDL_GetTicks();
             const double vectX = entity->x - game_data->player->x;
             const double vectY = (entity->y - game_data->player->y) * -1.0;

@@ -3,7 +3,7 @@
 #include <stdio.h>
 #include "constants.h"
 #include <stdlib.h>
-#include "screen_logic/painter.h"
+#include "painting_logic/painter.h"
 
 bool initPageLabel(Label** label, const SDL_FRect rect, const char* text, const int alignment,
         const SDL_Color color) {

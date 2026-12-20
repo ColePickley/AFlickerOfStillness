@@ -2,7 +2,7 @@
 #define AFLICKEROFSTILLNESS_GAME_SCREEN_H
 #include <SDL3/SDL_render.h>
 
-#include "player_ui_painter.h"
+#include "../painting_logic/player_ui_painter.h"
 #include "../program_data.h"
 #include "../constants.h"
 

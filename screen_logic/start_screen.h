@@ -2,8 +2,8 @@
 #define AFLICKEROFSTILLNESS_START_SCREEN_H
 #include <SDL3/SDL_render.h>
 
-#include "button.h"
-#include "label.h"
+#include "../painting_logic/button.h"
+#include "../painting_logic/label.h"
 #include "settings_screen.h"
 
 typedef struct {

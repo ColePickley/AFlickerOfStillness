@@ -3,8 +3,8 @@
 #include <SDL3/SDL_render.h>
 
 #include "../program_data.h"
-#include "button.h"
-#include "label.h"
+#include "../painting_logic/button.h"
+#include "../painting_logic/label.h"
 
 typedef struct {
     SDL_Texture* background_texture;

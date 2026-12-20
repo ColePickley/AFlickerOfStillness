@@ -45,7 +45,9 @@ bool initGameData(GameData** game_data) {
 
 void destroyGameData(GameData** game_data) {
     if (game_data == NULL || *game_data == NULL) return;
-    destroyCheckpointQueue(&(*game_data)->checkpoint_queue);
+    if ((*game_data)->checkpoint_queue != NULL) {
+        destroyCheckpointQueue(&(*game_data)->checkpoint_queue);
+    }
     if ((*game_data)->player != NULL) {
         destroyPlayer(&(*game_data)->player);
     }
@@ -103,7 +105,7 @@ bool addEntity(GameData* game_data, Entity* entity) {
 }
 
 void removeEntity(GameData* game_data, const int entity_index) {
-    if (entity_index < 0 || entity_index >= game_data->num_entities) {
+    if (game_data == NULL || entity_index < 0 || entity_index >= game_data->num_entities) {
         return;
     }
     destroyEntity(&game_data->entities[entity_index]);
@@ -171,6 +173,11 @@ bool collectWeapon(GameData* game_data, const int entity_index) {
         if (!initDefaultEntity(&new_entity, old_weapon->entity_id, pickup_entity->x, pickup_entity->y)) {
             printf("Failed to collect weapon entity: Dropped Entity initialization failed.\n");
             destroyWeapon(&new_weapon);
+            if (isPrimaryWeapon(old_weapon)) {
+                game_data->player->primary_weapon = old_weapon;
+            } else {
+                game_data->player->secondary_weapon = old_weapon;
+            }
             return false;
         }
         new_entity->mag_count = old_weapon->mag_count;
@@ -193,8 +200,8 @@ bool collectHealth(GameData* game_data, const int entity_index) {
     return false;
 }
 
-void collectKey(GameData* game_data, const int entity_index) {
-    if (game_data->player->num_keys >= MAX_NUM_KEYS) return;
+bool collectKey(GameData* game_data, const int entity_index) {
+    if (game_data->player->num_keys >= MAX_NUM_KEYS) return false;
     const Entity* pickup_entity = game_data->entities[entity_index];
     const int entity_id = pickup_entity->texture_id;
     const int grid_y = (int) (pickup_entity->y / 64);
@@ -202,11 +209,12 @@ void collectKey(GameData* game_data, const int entity_index) {
     const int chunk = game_data->chunk_grid[grid_y][grid_x];
     Key* new_key;
     if (!initKey(&new_key, entity_id, chunk)) {
-        return;
+        return false;
     }
     game_data->player->keys[game_data->player->num_keys] = new_key;
     game_data->player->num_keys++;
     removeEntity(game_data, entity_index);
+    return true;
 }
 
 /*
@@ -233,8 +241,7 @@ bool playerEntityCollisionCheck(GameData* game_data, const int entity_index) {
         case ENTITY_SUBTYPE_COLLECTABLE_WEAPON:
             return collectWeapon(game_data, entity_index);
         case ENTITY_SUBTYPE_COLLECTABLE_KEY:
-            collectKey(game_data, entity_index);
-            return true;
+            return collectKey(game_data, entity_index);
         case ENTITY_SUBTYPE_PROJECTILE:
             if (!entity->is_friendly) {
                 player->health -= entity->projectile_damage;

@@ -69,7 +69,7 @@ bool collectHealth(GameData* game_data, int entity_index);
 bool collectWeapon(GameData* game_data, int entity_index);
 
 // returns true if an entity is picked up
-void collectKey(GameData* game_data, int entity_index);
+bool collectKey(GameData* game_data, int entity_index);
 
 /*
  *----------------------------------------------------------------------------------------------------------------------

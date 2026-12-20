@@ -1,7 +1,7 @@
 #ifndef AFLICKEROFSTILLNESS_CHECKPOINTS_H
 #define AFLICKEROFSTILLNESS_CHECKPOINTS_H
-#include "screen_logic/button.h"
-#include "screen_logic/label.h"
+#include "painting_logic/button.h"
+#include "painting_logic/label.h"
 
 #define CHECKPOINT_PAGE_WIDTH 1000
 #define CHECKPOINT_PAGE_HEIGHT 600

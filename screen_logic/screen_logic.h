@@ -40,7 +40,7 @@ bool initScreenData(ScreenData** screen_data, SDL_Renderer* renderer, const User
 void destroyScreenData(ScreenData** screen_data);
 
 void changeScreen(ScreenData* screen_data, ScreenChange screen_change, SDL_Renderer* renderer, GameData* game_data,
-    const UserData* user_data, SDL_Window* window);
+    const UserData* user_data, SDL_Window* window, bool* program_running);
 
 void paintScreen(ScreenChange screen_change, bool is_recursive, ScreenData* screen_data, SDL_Renderer* renderer,
     GameData* game_data, const UserData* user_data, SDL_Window* window, bool* program_running);
@@ -67,6 +67,6 @@ void keyPressed(const ScreenData* screen_data, SDL_Keycode keycode, const GameDa
 void keyReleased(const ScreenData* screen_data, SDL_Keycode keycode, const GameData* game_data);
 
 void keyClicked(ScreenData* screen_data, SDL_Keycode keycode, SDL_Renderer* renderer, GameData* game_data,
-    const UserData* user_data, SDL_Window* window);
+    const UserData* user_data, SDL_Window* window, bool* program_running);
 
 #endif //AFLICKEROFSTILLNESS_SCREEN_LOGIC_H

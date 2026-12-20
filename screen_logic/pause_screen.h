@@ -1,6 +1,6 @@
 #ifndef AFLICKEROFSTILLNESS_PAUSE_SCREEN_H
 #define AFLICKEROFSTILLNESS_PAUSE_SCREEN_H
-#include "button.h"
+#include "../painting_logic/button.h"
 #include "../program_data.h"
 
 #define BACKGROUND_TEXTURE_WIDTH 482.0f

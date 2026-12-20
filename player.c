@@ -1,9 +1,14 @@
 #include "player.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
 #include <SDL3/SDL_timer.h>
 #include "functions.h"
+
+typedef struct {
+    int forward, left;
+}Direction;
 
 static void setPlayerVelocity(Player* player);
 
@@ -25,7 +30,7 @@ bool initKey(Key** key, const int entity_id, const int chunk) {
 }
 
 void destroyKey(Key** key) {
-    if (*key == NULL) return;
+    if (key == NULL || *key == NULL) return;
     free(*key);
     *key = NULL;
 }
@@ -67,7 +72,7 @@ bool initPlayer(Player** player) {
 }
 
 void destroyPlayer(Player** player) {
-    if (*player == NULL) return;
+    if (player == NULL || *player == NULL) return;
     if ((*player)->primary_weapon != NULL) {
         destroyWeapon(&(*player)->primary_weapon);
     }
@@ -105,10 +110,8 @@ void movePlayer(Player* player, int (*map_grid)[MAX_MAP_SIZE][MAX_MAP_SIZE]) {
     }
 }
 
-void rotatePlayer(Player* player, const int sensitivity, const double mouse_delta_x) {
-    if (mouse_delta_x > 50 || mouse_delta_x < -50) {
-        return;
-    }
+void rotatePlayer(Player* player, const int sensitivity, double mouse_delta_x) {
+    mouse_delta_x = min((double) sensitivity / 5.0, max(mouse_delta_x, (double) sensitivity / -5.0));
     player->rotation += mouse_delta_x * ((double) sensitivity / 100.0);
     while (player->rotation >= 360.0) {
         player->rotation -= 360.0;
@@ -126,19 +129,22 @@ Entity* playerRangedAttack(const Player* player, Entity* const (*entities)[MAX_N
     if (player->primary_weapon->ammo_count == 0) {
         return NULL;
     }
-    player->primary_weapon->ammo_count--;
     if (player->primary_weapon->type == WEAPON_PROJECTILE) {
         const double rotation = player->rotation;
         const double x = player->x + sin(toRadians(rotation)) * 20;
         const double y = player->y + cos(toRadians(rotation)) * 20;
         Entity* entity;
-        initDefaultEntity(&entity, player->primary_weapon->projectile_index, x, y);
+        if (!initDefaultEntity(&entity, player->primary_weapon->projectile_index, x, y)) {
+            return NULL;
+        }
         entity->is_friendly = true;
         entity->x_direction = sin(toRadians(rotation));
         entity->y_direction = cos(toRadians(rotation));
         player->primary_weapon->last_attack_time = SDL_GetTicks();
+        player->primary_weapon->ammo_count--;
         return entity;
     }
+    player->primary_weapon->ammo_count--;
     for (int i = num_entities - 1; i >= 0; i--) {
         if ((*entities)[i]->in_scope && (*entities)[i]->vect_mag <= player->primary_weapon->range) {
             (*entities)[i]->health -= player->primary_weapon->damage;
@@ -167,32 +173,41 @@ void playerReload(const Player* player) {
 }
 
 static void setPlayerVelocity(Player* player) {
-    if (player->w_pressed && player->s_pressed || player->a_pressed && player->d_pressed ||
-            !player->w_pressed && !player->a_pressed && !player->s_pressed && !player->d_pressed) {
+    int forward = 0;
+    if (player->w_pressed) forward = 1;
+    int backward = 0;
+    if (player->s_pressed) backward = 1;
+    int left = 0;
+    if (player->a_pressed) left = 1;
+    int right = 0;
+    if (player->d_pressed) right = 1;
+    const Direction player_direction = {.forward = forward - backward, .left = left - right};
+
+    if (player_direction.forward == 0 && player_direction.left == 0) {
         player->x_velocity = 0.0;
         player->y_velocity = 0.0;
-    } else if (player->w_pressed && player->a_pressed) {
+    } else if (player_direction.forward == 1 && player_direction.left == 1) {
         player->x_velocity = -sin(toRadians(player->rotation + 135));
         player->y_velocity = -cos(toRadians(player->rotation + 135));
-    } else if (player->w_pressed && player->d_pressed) {
+    } else if (player_direction.forward == 1 && player_direction.left == -1) {
         player->x_velocity = sin(toRadians(player->rotation + 45));
         player->y_velocity = cos(toRadians(player->rotation + 45));
-    } else if (player->s_pressed && player->a_pressed) {
+    } else if (player_direction.forward == -1 && player_direction.left == 1) {
         player->x_velocity = -sin(toRadians(player->rotation + 45));
         player->y_velocity = -cos(toRadians(player->rotation + 45));
-    } else if (player->s_pressed && player->d_pressed) {
+    } else if (player_direction.forward == -1 && player_direction.left == -1) {
         player->x_velocity = sin(toRadians(player->rotation + 135));
         player->y_velocity = cos(toRadians(player->rotation + 135));
-    } else if (player->w_pressed) {
+    } else if (player_direction.forward == 1 && player_direction.left == 0) {
         player->x_velocity = sin(toRadians(player->rotation));
         player->y_velocity = cos(toRadians(player->rotation));
-    } else if (player->a_pressed) {
+    } else if (player_direction.forward == 0 && player_direction.left == 1) {
         player->x_velocity = -sin(toRadians(player->rotation + 90));
         player->y_velocity = -cos(toRadians(player->rotation + 90));
-    } else if (player->s_pressed) {
+    } else if (player_direction.forward == -1 && player_direction.left == 0) {
         player->x_velocity = -sin(toRadians(player->rotation));
         player->y_velocity = -cos(toRadians(player->rotation));
-    } else if (player->d_pressed) {
+    } else if (player_direction.forward == 0 && player_direction.left == -1) {
         player->x_velocity = sin(toRadians(player->rotation + 90));
         player->y_velocity = cos(toRadians(player->rotation + 90));
     }

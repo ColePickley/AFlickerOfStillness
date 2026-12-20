@@ -4,7 +4,7 @@
 #include <stdlib.h>
 #include "../program_data.h"
 #include "../functions.h"
-#include "../screen_logic/painter.h"
+#include "../painting_logic/painter.h"
 
 static void setMapGrid(GameData* game_data, char line[500], int line_num, int* file_section);
 

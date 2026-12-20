@@ -5,7 +5,7 @@
 #include <stdlib.h>
 #include <SDL3_image/SDL_image.h>
 
-#include "checkpoint_painter.h"
+#include "../painting_logic/checkpoint_painter.h"
 #include "../weapon.h"
 #include "../constants.h"
 #include "../functions.h"
@@ -136,6 +136,7 @@ bool setGameScreenTextures(GameScreen* game_screen, SDL_Renderer* renderer) {
         SDL_Texture* texture = SDL_CreateTextureFromSurface(renderer, game_screen->map_surfaces[i]);
         if (!texture) {
             SDL_Log("Failed to create texture: %s", SDL_GetError());
+            for (int j = 0; j < i; j++) SDL_DestroyTexture(game_screen->map_textures[j]);
             return false;
         }
         SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
@@ -146,6 +147,8 @@ bool setGameScreenTextures(GameScreen* game_screen, SDL_Renderer* renderer) {
         SDL_Texture* texture = SDL_CreateTextureFromSurface(renderer, game_screen->entity_surfaces[i]);
         if (!texture) {
             SDL_Log("Failed to create texture: %s", SDL_GetError());
+            for (int j = 0; j < game_screen->num_map_textures; j++) SDL_DestroyTexture(game_screen->map_textures[j]);
+            for (int j = 0; j < i; j++) SDL_DestroyTexture(game_screen->entity_textures[j]);
             return false;
         }
         SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
@@ -155,6 +158,8 @@ bool setGameScreenTextures(GameScreen* game_screen, SDL_Renderer* renderer) {
     SDL_Texture* texture = SDL_CreateTextureFromSurface(renderer, game_screen->sky_surface);
     if (!texture) {
         SDL_Log("Failed to create texture: %s", SDL_GetError());
+        for (int j = 0; j < game_screen->num_map_textures; j++) SDL_DestroyTexture(game_screen->map_textures[j]);
+        for (int j = 0; j < game_screen->num_entity_textures; j++) SDL_DestroyTexture(game_screen->entity_textures[j]);
         return false;
     }
     SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
@@ -164,6 +169,9 @@ bool setGameScreenTextures(GameScreen* game_screen, SDL_Renderer* renderer) {
     game_screen->sky_texture = texture;
     if (!setPlayerUIPainterTextures(game_screen->ui_painter, renderer)) {
         printf("Failed to set player UI painter textures\n");
+        for (int j = 0; j < game_screen->num_map_textures; j++) SDL_DestroyTexture(game_screen->map_textures[j]);
+        for (int j = 0; j < game_screen->num_entity_textures; j++) SDL_DestroyTexture(game_screen->entity_textures[j]);
+        SDL_DestroyTexture(game_screen->sky_texture);
         return false;
     }
     return true;
@@ -572,6 +580,9 @@ ScreenChange gameScreenKeyClicked(const SDL_Keycode keycode, const GameData* gam
  */
 
 static void setSurfacePixelColor(const SDL_Surface* surface, const int x, const int y, SDL_Color* out_color) {
+    if (surface == NULL || out_color == NULL || x < 0 || y < 0 || x >= surface->w || y >= surface->h) {
+        return;
+    }
     const Uint8* pixel_ptr = (const Uint8*)surface->pixels + y * surface->pitch + x * 4;
     const Uint32 pixel_value = *(const Uint32*)pixel_ptr;
     out_color->r = (pixel_value >> 24) & 0xFF;
@@ -613,7 +624,9 @@ static void quickSortEntities(Entity* entities[MAX_NUM_ENTITIES], const int low,
 
 static double getEntityAngle(const Entity* entity, const double player_vect_x, const double player_vect_y) {
     const double dot_product = entity->vect_x * player_vect_x + entity->vect_y * player_vect_y;
-    double angle = toDegrees(acos(dot_product / entity->vect_mag));
+    double cosine = dot_product / entity->vect_mag;
+    cosine = max(-1.0, min(1.0, cosine));
+    double angle = toDegrees(acos(cosine));
     const double determinant = entity->vect_x * player_vect_y - entity->vect_y * player_vect_x;
     if (determinant < 0)
         angle *= -1;
@@ -872,7 +885,7 @@ static bool setSkySurface(GameScreen* game_screen, const int sky_texture_index) 
     SDL_snprintf(full_file_path, sizeof(full_file_path), "%s%s", target_dir, file);
     SDL_Surface* surface = IMG_Load(full_file_path);
     if (!surface) {
-        SDL_Log("Failed to load image %s: %s", files[sky_texture_index], SDL_GetError());
+        SDL_Log("Failed to load image %s: %s", file, SDL_GetError());
         SDL_free(files);
         return false;
     }

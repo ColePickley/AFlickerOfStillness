@@ -4,11 +4,33 @@
 #include <stdlib.h>
 #include "../file_handling/save_handling.h"
 #include "../file_handling/map_reader.h"
-#include "loading_overlay_painter.h"
+#include "../painting_logic/loading_overlay_painter.h"
 
 /*
  *----------------------------------------------------------------------------------------------------------------------
- * Static Helper Function Declarations
+ * Static Painting Function Declarations
+ *----------------------------------------------------------------------------------------------------------------------
+ */
+
+static ScreenChange paintScreenStartScreen(const ScreenData* screen_data, SDL_Renderer* renderer);
+
+static ScreenChange paintScreenSavesScreen(const ScreenData* screen_data, SDL_Renderer* renderer);
+
+static ScreenChange paintScreenGameScreen(const ScreenData* screen_data, SDL_Renderer* renderer, GameData* game_data,
+        const UserData* user_data);
+
+static ScreenChange paintScreenPauseScreen(ScreenData* screen_data, SDL_Renderer* renderer, GameData* game_data,
+        const UserData* user_data, SDL_Window* window, bool* program_running);
+
+static ScreenChange paintScreenSettingsScreen(ScreenData* screen_data, SDL_Renderer* renderer, GameData* game_data,
+        const UserData* user_data, SDL_Window* window, bool* program_running);
+
+static ScreenChange paintScreenDeathScreen(ScreenData* screen_data, SDL_Renderer* renderer, GameData* game_data,
+        const UserData* user_data, SDL_Window* window, bool* program_running);
+
+/*
+ *----------------------------------------------------------------------------------------------------------------------
+ * Static Async Function Declarations
  *----------------------------------------------------------------------------------------------------------------------
  */
 
@@ -22,7 +44,16 @@ static bool asyncScreenChangeFromPauseScreen(const ThreadLoadingData* args);
 
 static bool asyncScreenChangeFromDeathScreen(const ThreadLoadingData* args);
 
-static void loadScreenTextures(ScreenData* screen_data, SDL_Renderer* renderer, SDL_Window* window,
+static void asyncTransitionCheck(ScreenData* screen_data, ScreenChange screen_change, SDL_Renderer* renderer,
+        SDL_Window* window, const GameData* game_data, bool* paint_loading_overlay, bool* program_running);
+
+/*
+ *----------------------------------------------------------------------------------------------------------------------
+ * Static Texture Loading Function Declarations
+ *----------------------------------------------------------------------------------------------------------------------
+ */
+
+static bool loadScreenTextures(ScreenData* screen_data, SDL_Renderer* renderer, SDL_Window* window,
     const GameData* game_data);
 
 static bool loadScreenChangeFromStartScreen(ScreenData* screen_data);
@@ -50,23 +81,37 @@ bool initScreenData(ScreenData** screen_data, SDL_Renderer* renderer, const User
         printf("Failed to allocate screen data!\n");
         return false;
     }
+
     (*screen_data)->current_screen = START_SCREEN;
     (*screen_data)->prev_screen = START_SCREEN;
     (*screen_data)->next_screen = NO_CHANGE;
+
     if (!initStartScreen(&(*screen_data)->start_screen)) {
         free(*screen_data);
         *screen_data = NULL;
         return false;
     }
-    setStartScreenTextures((*screen_data)->start_screen, renderer);
-    if (!initSavesScreen(&(*screen_data)->saves_screen)) {
-        destroySavesScreen(&(*screen_data)->saves_screen);
+    if (!setStartScreenTextures((*screen_data)->start_screen, renderer)) {
         destroyStartScreen(&(*screen_data)->start_screen);
         free(*screen_data);
         *screen_data = NULL;
         return false;
     }
-    setSavesScreenTextures((*screen_data)->saves_screen, renderer);
+
+    if (!initSavesScreen(&(*screen_data)->saves_screen)) {
+        destroyStartScreen(&(*screen_data)->start_screen);
+        free(*screen_data);
+        *screen_data = NULL;
+        return false;
+    }
+    if (!setSavesScreenTextures((*screen_data)->saves_screen, renderer)) {
+        destroyStartScreen(&(*screen_data)->start_screen);
+        destroySavesScreen(&(*screen_data)->saves_screen);
+        free(*screen_data);
+        *screen_data = NULL;
+        return false;
+    }
+
     if (!initSettingsScreen(&(*screen_data)->settings_screen, user_data, (*screen_data)->prev_screen)) {
         destroyStartScreen(&(*screen_data)->start_screen);
         destroySavesScreen(&(*screen_data)->saves_screen);
@@ -74,7 +119,15 @@ bool initScreenData(ScreenData** screen_data, SDL_Renderer* renderer, const User
         *screen_data = NULL;
         return false;
     }
-    setSettingsScreenTextures((*screen_data)->settings_screen, renderer);
+    if (!setSettingsScreenTextures((*screen_data)->settings_screen, renderer)) {
+        destroyStartScreen(&(*screen_data)->start_screen);
+        destroySavesScreen(&(*screen_data)->saves_screen);
+        destroySettingsScreen(&(*screen_data)->settings_screen);
+        free(*screen_data);
+        *screen_data = NULL;
+        return false;
+    }
+
     (*screen_data)->pause_screen = NULL;
     (*screen_data)->game_screen = NULL;
     (*screen_data)->death_screen = NULL;
@@ -90,11 +143,13 @@ bool initScreenData(ScreenData** screen_data, SDL_Renderer* renderer, const User
 
 void destroyScreenData(ScreenData** screen_data) {
     if (screen_data == NULL || *screen_data == NULL) return;
-    if ((*screen_data)->is_loading_in_background && (*screen_data)->bg_thread) {
+    if ((*screen_data)->bg_thread != NULL) {
         SDL_WaitThread((*screen_data)->bg_thread, NULL);
-        if ((*screen_data)->active_async_task) {
-            free((*screen_data)->active_async_task);
-        }
+        (*screen_data)->bg_thread = NULL;
+    }
+    if ((*screen_data)->active_async_task != NULL) {
+        free((*screen_data)->active_async_task);
+        (*screen_data)->active_async_task = NULL;
     }
     destroyStartScreen(&(*screen_data)->start_screen);
     destroySavesScreen(&(*screen_data)->saves_screen);
@@ -107,11 +162,14 @@ void destroyScreenData(ScreenData** screen_data) {
 }
 
 void changeScreen(ScreenData* screen_data, const ScreenChange screen_change, SDL_Renderer* renderer,
-        GameData* game_data, const UserData* user_data, SDL_Window* window) {
+        GameData* game_data, const UserData* user_data, SDL_Window* window, bool* program_running) {
     if (screen_change == NO_CHANGE) return;
     if (screen_data->is_loading_in_background) return;
     if (screen_change == ANIMATION_FINISHED) {
-        loadScreenTextures(screen_data, renderer, window, game_data);
+        if (!loadScreenTextures(screen_data, renderer, window, game_data)) {
+            *program_running = false;
+            return;
+        }
         screen_data->prev_screen = screen_data->current_screen;
         screen_data->current_screen = screen_data->next_screen;
         screen_data->next_screen = NO_CHANGE;
@@ -150,41 +208,8 @@ void paintScreen(const ScreenChange screen_change, const bool is_recursive, Scre
         bool* program_running) {
     bool paint_loading_overlay = false;
     if (screen_data->is_loading_in_background && screen_data->active_async_task && !is_recursive) {
-        if (SDL_GetAtomicInt(&screen_data->active_async_task->is_done)) {
-            if (!screen_data->active_async_task->screen_change_successful) {
-                SDL_Log("Asynchronous screen initialization failed.");
-                free(screen_data->active_async_task);
-                screen_data->active_async_task = NULL;
-                screen_data->bg_thread = NULL;
-                screen_data->is_loading_in_background = false;
-                *program_running = false;
-                return;
-            }
-            if (screen_data->bg_thread != NULL) {
-                SDL_WaitThread(screen_data->bg_thread, NULL);
-                screen_data->bg_thread = NULL;
-            }
-            if ((screen_data->current_screen == PAUSE_SCREEN || screen_data->current_screen == DEATH_SCREEN) &&
-                    screen_data->next_screen != SETTINGS_SCREEN) {
-                screen_data->do_exit_animation = true;
-            } else if (screen_data->current_screen == SETTINGS_SCREEN) {
-                screen_data->do_settings_exit_animation = true;
-            } else {
-                loadScreenTextures(screen_data, renderer, window, game_data);
-                screen_data->prev_screen = screen_data->current_screen;
-                screen_data->current_screen = screen_data->next_screen;
-                screen_data->next_screen = NO_CHANGE;
-            }
-            if (screen_data->prev_screen == SAVES_SCREEN && screen_data->current_screen == GAME_SCREEN) {
-                screen_data->is_loading_game = false;
-            }
-            free(screen_data->active_async_task);
-            screen_data->active_async_task = NULL;
-            screen_data->is_loading_in_background = false;
-            resetLoadingOverlay();
-        } else if (screen_change == SAVES_SCREEN && screen_data->is_loading_game) {
-            paint_loading_overlay = true;
-        }
+        asyncTransitionCheck(screen_data, screen_change, renderer, window, game_data, &paint_loading_overlay,
+            program_running);
     }
 
     // clear screen
@@ -196,54 +221,35 @@ void paintScreen(const ScreenChange screen_change, const bool is_recursive, Scre
     ScreenChange screen_change_out = NO_CHANGE;
     switch (screen_change) {
         case START_SCREEN:
-            if (screen_data->start_screen == NULL) return;
-            screen_change_out = paintStartScreen(screen_data->start_screen, renderer);
+            screen_change_out = paintScreenStartScreen(screen_data, renderer);
             break;
         case SAVES_SCREEN:
-            if (screen_data->saves_screen == NULL) return;
-            screen_change_out = paintSavesScreen(screen_data->saves_screen, renderer);
+            screen_change_out = paintScreenSavesScreen(screen_data, renderer);
             break;
         case GAME_SCREEN:
-            if (screen_data->game_screen == NULL) return;
-            screen_change_out = paintGameScreen(screen_data->game_screen, renderer, game_data, user_data);
+            screen_change_out = paintScreenGameScreen(screen_data, renderer, game_data, user_data);
             break;
         case PAUSE_SCREEN:
-            if (screen_data->pause_screen == NULL) return;
-            if (screen_data->pause_screen->do_entrance_animation && screen_data->current_screen != SETTINGS_SCREEN) {
-                paintScreen(screen_data->prev_screen, true, screen_data, renderer, game_data, user_data,
-                    window, program_running);
-            } else if (screen_data->do_exit_animation && screen_data->current_screen != SETTINGS_SCREEN) {
-                paintScreen(screen_data->next_screen, true, screen_data, renderer, game_data,
-                    user_data, window, program_running);
-            }
-            screen_change_out = paintPauseScreen(screen_data->pause_screen, renderer, &screen_data->do_exit_animation);
+            screen_change_out = paintScreenPauseScreen(screen_data, renderer, game_data, user_data, window,
+                program_running);
             break;
         case SETTINGS_SCREEN:
-            if (screen_data->settings_screen == NULL) return;
-            if (screen_data->settings_screen->do_entrance_animation || screen_data->do_settings_exit_animation) {
-                paintScreen(screen_data->settings_screen->prev_screen_change, true, screen_data, renderer,
-                    game_data, user_data, window, program_running);
-            }
-            screen_change_out = paintSettingsScreen(screen_data->settings_screen, renderer,
-                &screen_data->do_settings_exit_animation);
+            screen_change_out = paintScreenSettingsScreen(screen_data, renderer, game_data, user_data, window,
+                program_running);
             break;
         case DEATH_SCREEN:
-            if (screen_data->death_screen == NULL) return;
-            if (screen_data->death_screen->do_entrance_animation)
-                paintScreen(screen_data->prev_screen, true, screen_data, renderer, game_data, user_data,
-                    window, program_running);
-            if (screen_data->do_exit_animation && screen_data->current_screen != SETTINGS_SCREEN) {
-                paintScreen(screen_data->next_screen, true, screen_data, renderer, game_data,
-                    user_data, window, program_running);
-            }
-            screen_change_out = paintDeathScreen(screen_data->death_screen, renderer, &screen_data->do_exit_animation);
+            screen_change_out = paintScreenDeathScreen(screen_data, renderer, game_data, user_data, window,
+                program_running);
+            break;
         default:
             break;
     }
     if (paint_loading_overlay) {
         paintLoadingOverlay(renderer);
     }
-    if (!is_recursive) changeScreen(screen_data, screen_change_out, renderer, game_data, user_data, window);
+    if (!is_recursive) {
+        changeScreen(screen_data, screen_change_out, renderer, game_data, user_data, window, program_running);
+    }
 }
 
 /*
@@ -302,7 +308,7 @@ void mouseReleased(ScreenData* screen_data, const SDL_FPoint pt, SDL_Renderer* r
         default:
             break;
     }
-    changeScreen(screen_data, screen_change, renderer, *game_data, user_data, window);
+    changeScreen(screen_data, screen_change, renderer, *game_data, user_data, window, program_running);
 }
 
 void mouseClicked(const ScreenData* screen_data, const SDL_FPoint pt, GameData* game_data) {
@@ -380,17 +386,82 @@ void keyReleased(const ScreenData* screen_data, const SDL_Keycode keycode, const
 }
 
 void keyClicked(ScreenData* screen_data, const SDL_Keycode keycode, SDL_Renderer* renderer, GameData* game_data,
-        const UserData* user_data, SDL_Window* window) {
+        const UserData* user_data, SDL_Window* window, bool* program_running) {
     ScreenChange screen_change = NO_CHANGE;
     if (screen_data->current_screen == GAME_SCREEN) {
         screen_change = gameScreenKeyClicked(keycode, game_data);
     }
-    changeScreen(screen_data, screen_change, renderer, game_data, user_data, window);
+    changeScreen(screen_data, screen_change, renderer, game_data, user_data, window, program_running);
 }
 
 /*
  *----------------------------------------------------------------------------------------------------------------------
- * Helper Functions
+ * Static Painting Function Implementations
+ *----------------------------------------------------------------------------------------------------------------------
+ */
+
+static ScreenChange paintScreenStartScreen(const ScreenData* screen_data, SDL_Renderer* renderer) {
+    if (screen_data->start_screen == NULL) return NO_CHANGE;
+    return paintStartScreen(screen_data->start_screen, renderer);
+}
+
+static ScreenChange paintScreenSavesScreen(const ScreenData* screen_data, SDL_Renderer* renderer) {
+    if (screen_data->saves_screen == NULL) return NO_CHANGE;
+    return paintSavesScreen(screen_data->saves_screen, renderer);
+}
+
+static ScreenChange paintScreenGameScreen(const ScreenData* screen_data, SDL_Renderer* renderer, GameData* game_data,
+        const UserData* user_data) {
+    if (screen_data->game_screen == NULL) return NO_CHANGE;
+    return paintGameScreen(screen_data->game_screen, renderer, game_data, user_data);
+}
+
+static ScreenChange paintScreenPauseScreen(ScreenData* screen_data, SDL_Renderer* renderer, GameData* game_data,
+        const UserData* user_data, SDL_Window* window, bool* program_running) {
+    if (screen_data->pause_screen == NULL) return NO_CHANGE;
+
+    if (screen_data->pause_screen->do_entrance_animation && screen_data->current_screen != SETTINGS_SCREEN) {
+        paintScreen(screen_data->prev_screen, true, screen_data, renderer, game_data, user_data, window,
+            program_running);
+    } else if (screen_data->do_exit_animation && screen_data->current_screen != SETTINGS_SCREEN) {
+        paintScreen(screen_data->next_screen, true, screen_data, renderer, game_data, user_data, window,
+            program_running);
+    }
+
+    return paintPauseScreen(screen_data->pause_screen, renderer, &screen_data->do_exit_animation);
+}
+
+static ScreenChange paintScreenSettingsScreen(ScreenData* screen_data, SDL_Renderer* renderer, GameData* game_data,
+        const UserData* user_data, SDL_Window* window, bool* program_running) {
+    if (screen_data->settings_screen == NULL) return NO_CHANGE;
+
+    if (screen_data->settings_screen->do_entrance_animation || screen_data->do_settings_exit_animation) {
+        paintScreen(screen_data->settings_screen->prev_screen_change, true, screen_data, renderer, game_data,
+            user_data, window, program_running);
+    }
+
+    return paintSettingsScreen(screen_data->settings_screen, renderer, &screen_data->do_settings_exit_animation);
+}
+
+static ScreenChange paintScreenDeathScreen(ScreenData* screen_data, SDL_Renderer* renderer, GameData* game_data,
+        const UserData* user_data, SDL_Window* window, bool* program_running) {
+    if (screen_data->death_screen == NULL) return NO_CHANGE;
+
+    if (screen_data->death_screen->do_entrance_animation) {
+        paintScreen(screen_data->prev_screen, true, screen_data, renderer, game_data, user_data, window,
+            program_running);
+    }
+    if (screen_data->do_exit_animation && screen_data->current_screen != SETTINGS_SCREEN) {
+        paintScreen(screen_data->next_screen, true, screen_data, renderer, game_data, user_data, window,
+            program_running);
+    }
+
+    return paintDeathScreen(screen_data->death_screen, renderer, &screen_data->do_exit_animation);
+}
+
+/*
+ *----------------------------------------------------------------------------------------------------------------------
+ * Static Async Function Implementations
  *----------------------------------------------------------------------------------------------------------------------
  */
 
@@ -430,9 +501,18 @@ static bool asyncScreenChangeFromSavesScreen(const ThreadLoadingData* args) {
         readMap(args->game_data);
         loadSave(args->game_data);
         writeSave(args->game_data);
-        if (!initGameScreen(&args->screen_data->game_screen, args->game_data)) return false;
-        if (!initDeathScreen(&args->screen_data->death_screen)) return false;
-        if (!initPauseScreen(&args->screen_data->pause_screen)) return false;
+        if (!initGameScreen(&args->screen_data->game_screen, args->game_data)) {
+            return false;
+        }
+        if (!initDeathScreen(&args->screen_data->death_screen, args->renderer)) {
+            destroyGameScreen(&args->screen_data->game_screen);
+            return false;
+        }
+        if (!initPauseScreen(&args->screen_data->pause_screen)) {
+            destroyGameScreen(&args->screen_data->game_screen);
+            destroyDeathScreen(&args->screen_data->death_screen);
+            return false;
+        }
         return true;
     }
     return false;
@@ -440,9 +520,13 @@ static bool asyncScreenChangeFromSavesScreen(const ThreadLoadingData* args) {
 
 static bool asyncScreenChangeFromGameScreen(const ThreadLoadingData* args) {
     if (args->screen_data->next_screen == PAUSE_SCREEN || args->screen_data->next_screen == DEATH_SCREEN) {
-        if (!initSettingsScreen(&args->screen_data->settings_screen, args->user_data, args->screen_data->next_screen))
+        if (!initSettingsScreen(&args->screen_data->settings_screen, args->user_data, args->screen_data->next_screen)) {
             return false;
-        if (!initStartScreen(&args->screen_data->start_screen)) return false;
+        }
+        if (!initStartScreen(&args->screen_data->start_screen)) {
+            destroySettingsScreen(&args->screen_data->settings_screen);
+            return false;
+        }
         return true;
     }
     return false;
@@ -454,7 +538,7 @@ static bool asyncScreenChangeFromPauseScreen(const ThreadLoadingData* args) {
         return true;
     }
     if (args->screen_data->next_screen == GAME_SCREEN) {
-        if (!initDeathScreen(&args->screen_data->death_screen)) return false;
+        if (!initDeathScreen(&args->screen_data->death_screen, args->renderer)) return false;
         return true;
     }
     if (args->screen_data->next_screen == SETTINGS_SCREEN) {
@@ -478,27 +562,82 @@ static bool asyncScreenChangeFromDeathScreen(const ThreadLoadingData* args) {
     return false;
 }
 
-static void loadScreenTextures(ScreenData* screen_data, SDL_Renderer* renderer, SDL_Window* window,
+static void asyncTransitionCheck(ScreenData* screen_data, const ScreenChange screen_change, SDL_Renderer* renderer,
+        SDL_Window* window, const GameData* game_data, bool* paint_loading_overlay, bool* program_running) {
+    if (SDL_GetAtomicInt(&screen_data->active_async_task->is_done)) {
+        // wait and merge threads
+        if (screen_data->bg_thread != NULL) {
+            SDL_WaitThread(screen_data->bg_thread, NULL);
+            screen_data->bg_thread = NULL;
+        }
+        // screen change failure
+        if (!screen_data->active_async_task->screen_change_successful) {
+            SDL_Log("Asynchronous screen initialization failed.");
+            free(screen_data->active_async_task);
+            screen_data->active_async_task = NULL;
+            screen_data->bg_thread = NULL;
+            screen_data->is_loading_in_background = false;
+            *program_running = false;
+            return;
+        }
+        // animate or commit post-async screen change
+        if ((screen_data->current_screen == PAUSE_SCREEN || screen_data->current_screen == DEATH_SCREEN) &&
+                screen_data->next_screen != SETTINGS_SCREEN) {
+            screen_data->do_exit_animation = true;
+        } else if (screen_data->current_screen == SETTINGS_SCREEN) {
+            screen_data->do_settings_exit_animation = true;
+        } else {
+            if (!loadScreenTextures(screen_data, renderer, window, game_data)) *program_running = false;
+            screen_data->prev_screen = screen_data->current_screen;
+            screen_data->current_screen = screen_data->next_screen;
+            screen_data->next_screen = NO_CHANGE;
+        }
+        // from saves to game
+        if (screen_data->prev_screen == SAVES_SCREEN && screen_data->current_screen == GAME_SCREEN) {
+            screen_data->is_loading_game = false;
+            resetLoadingOverlay();
+        }
+        // reset screen change resources
+        free(screen_data->active_async_task);
+        screen_data->active_async_task = NULL;
+        screen_data->is_loading_in_background = false;
+    } else if (screen_change == SAVES_SCREEN && screen_data->is_loading_game) {
+        *paint_loading_overlay = true;
+    }
+}
+
+/*
+ *----------------------------------------------------------------------------------------------------------------------
+ * Static Texture Loading Function Implementations
+ *----------------------------------------------------------------------------------------------------------------------
+ */
+
+static bool loadScreenTextures(ScreenData* screen_data, SDL_Renderer* renderer, SDL_Window* window,
         const GameData* game_data) {
+    bool success = true;
     switch (screen_data->current_screen) {
         case START_SCREEN:
-            loadScreenChangeFromStartScreen(screen_data);
+            success = loadScreenChangeFromStartScreen(screen_data);
             break;
         case SAVES_SCREEN:
-            loadScreenChangeFromSavesScreen(screen_data, renderer, window, game_data);
+            success = loadScreenChangeFromSavesScreen(screen_data, renderer, window, game_data);
             break;
         case GAME_SCREEN:
-            loadScreenChangeFromGameScreen(screen_data, renderer, window);
+            success = loadScreenChangeFromGameScreen(screen_data, renderer, window);
             break;
         case PAUSE_SCREEN:
-            loadScreenChangeFromPauseScreen(screen_data, renderer, window, game_data);
+            success = loadScreenChangeFromPauseScreen(screen_data, renderer, window, game_data);
             break;
         case DEATH_SCREEN:
-            loadScreenChangeFromDeathScreen(screen_data, renderer, window, game_data);
+            success = loadScreenChangeFromDeathScreen(screen_data, renderer, window, game_data);
             break;
         default:
             break;
     }
+    if (!success) {
+        printf("Error loading screen textures\n");
+    }
+    return success;
 }
 
 static bool loadScreenChangeFromStartScreen(ScreenData* screen_data) {
@@ -511,13 +650,13 @@ static bool loadScreenChangeFromStartScreen(ScreenData* screen_data) {
 static bool loadScreenChangeFromSavesScreen(ScreenData* screen_data, SDL_Renderer* renderer, SDL_Window* window,
         const GameData* game_data) {
     if (screen_data->next_screen == START_SCREEN) {
-        setSettingsScreenTextures(screen_data->settings_screen, renderer);
+        if (!setSettingsScreenTextures(screen_data->settings_screen, renderer)) return false;
     } else if (screen_data->next_screen == GAME_SCREEN) {
-        setGameScreenTextures(screen_data->game_screen, renderer);
+        if (!setGameScreenTextures(screen_data->game_screen, renderer)) return false;
         resetEntityClocks(game_data);
         destroyStartScreen(&screen_data->start_screen);
         destroySavesScreen(&screen_data->saves_screen);
-        setPauseScreenTextures(screen_data->pause_screen, renderer);
+        if (!setPauseScreenTextures(screen_data->pause_screen, renderer)) return false;
         if (!SDL_SetWindowRelativeMouseMode(window, true)) {
             SDL_Log("Could not enable relative mouse mode: %s", SDL_GetError());
         }
@@ -528,12 +667,12 @@ static bool loadScreenChangeFromSavesScreen(ScreenData* screen_data, SDL_Rendere
 static bool loadScreenChangeFromGameScreen(ScreenData* screen_data, SDL_Renderer* renderer, SDL_Window* window) {
     if (screen_data->next_screen == PAUSE_SCREEN) {
         destroyDeathScreen(&screen_data->death_screen);
-        setSettingsScreenTextures(screen_data->settings_screen, renderer);
-        setStartScreenTextures(screen_data->start_screen, renderer);
+        if (!setSettingsScreenTextures(screen_data->settings_screen, renderer)) return false;
+        if (!setStartScreenTextures(screen_data->start_screen, renderer)) return false;
     } else if (screen_data->next_screen == DEATH_SCREEN) {
         destroyPauseScreen(&screen_data->pause_screen);
-        setSettingsScreenTextures(screen_data->settings_screen, renderer);
-        setStartScreenTextures(screen_data->start_screen, renderer);
+        if (!setSettingsScreenTextures(screen_data->settings_screen, renderer)) return false;
+        if (!setStartScreenTextures(screen_data->start_screen, renderer)) return false;
     }
     if (!SDL_SetWindowRelativeMouseMode(window, false)) {
         SDL_Log("Could not enable relative mouse mode: %s", SDL_GetError());
@@ -553,7 +692,7 @@ static bool loadScreenChangeFromPauseScreen(ScreenData* screen_data, SDL_Rendere
     } else if (screen_data->next_screen == START_SCREEN) {
         destroyPauseScreen(&screen_data->pause_screen);
         destroyGameScreen(&screen_data->game_screen);
-        setSavesScreenTextures(screen_data->saves_screen, renderer);
+        if (!setSavesScreenTextures(screen_data->saves_screen, renderer)) return false;
         screen_data->settings_screen->prev_screen_change = START_SCREEN;
     }
     return true;
@@ -565,14 +704,14 @@ static bool loadScreenChangeFromDeathScreen(ScreenData* screen_data, SDL_Rendere
         resetEntityClocks(game_data);
         destroySettingsScreen(&screen_data->settings_screen);
         destroyStartScreen(&screen_data->start_screen);
-        setPauseScreenTextures(screen_data->pause_screen, renderer);
+        if (!setPauseScreenTextures(screen_data->pause_screen, renderer)) return false;
         if (!SDL_SetWindowRelativeMouseMode(window, true)) {
             SDL_Log("Could not enable relative mouse mode: %s", SDL_GetError());
         }
     } else if (screen_data->next_screen == START_SCREEN) {
         destroyDeathScreen(&screen_data->death_screen);
         destroyGameScreen(&screen_data->game_screen);
-        setSavesScreenTextures(screen_data->saves_screen, renderer);
+        if (!setSavesScreenTextures(screen_data->saves_screen, renderer)) return false;
         screen_data->settings_screen->prev_screen_change = START_SCREEN;
     }
     return true;
