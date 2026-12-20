@@ -291,7 +291,7 @@ void mouseReleased(ScreenData* screen_data, const SDL_FPoint pt, SDL_Renderer* r
             screen_change = startScreenMouseReleased(screen_data->start_screen, pt, program_running);
             break;
         case SAVES_SCREEN:
-            screen_change = savesScreenMouseReleased(screen_data->saves_screen, pt, *game_data);
+            screen_change = savesScreenMouseReleased(screen_data->saves_screen, pt, *game_data, program_running);
             break;
         case GAME_SCREEN:
             screen_change = gameScreenMouseReleased(screen_data->game_screen, pt, *game_data, window);

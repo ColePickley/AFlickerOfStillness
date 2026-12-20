@@ -51,7 +51,8 @@ ScreenChange paintSavesScreen(const SavesScreen* saves_screen, SDL_Renderer* ren
 
 void savesScreenMousePressed(const SavesScreen* saves_screen, SDL_FPoint mouse_pos);
 
-ScreenChange savesScreenMouseReleased(SavesScreen* saves_screen, SDL_FPoint mouse_pos, GameData* game_data);
+ScreenChange savesScreenMouseReleased(SavesScreen* saves_screen, SDL_FPoint mouse_pos, GameData* game_data,
+    bool* program_running);
 
 void savesScreenMouseDragged(const SavesScreen* saves_screen, SDL_FPoint mouse_pos);
 

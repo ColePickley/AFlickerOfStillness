@@ -13,13 +13,13 @@
  *----------------------------------------------------------------------------------------------------------------------
  */
 
-static void setStartScreenSurfaces(const StartScreen* start_screen);
+static bool setStartScreenSurfaces(const StartScreen* start_screen);
 
 static void setStartScreenRects(StartScreen* start_screen);
 
-static void setStartScreenLabels(StartScreen* start_screen);
+static bool setStartScreenLabels(StartScreen* start_screen);
 
-static void setStartScreenButtons(StartScreen* start_screen);
+static bool setStartScreenButtons(StartScreen* start_screen);
 
 /*
  *----------------------------------------------------------------------------------------------------------------------
@@ -33,6 +33,7 @@ bool initStartScreen(StartScreen** start_screen) {
         printf("Failed to allocate Start Screen\n");
         return false;
     }
+
     (*start_screen)->textures = malloc(sizeof(StartScreenTextures));
     if ((*start_screen)->textures == NULL) {
         free(*start_screen);
@@ -48,10 +49,46 @@ bool initStartScreen(StartScreen** start_screen) {
         printf("Failed to allocate Start Screen surfaces\n");
         return false;
     }
-    setStartScreenSurfaces(*start_screen);
+
+    (*start_screen)->textures->background_texture = NULL;
+    (*start_screen)->textures->left_panel_texture = NULL;
+    (*start_screen)->textures->right_panel_texture = NULL;
+
+    (*start_screen)->surfaces->background_surface = NULL;
+    (*start_screen)->surfaces->left_panel_surface = NULL;
+    (*start_screen)->surfaces->right_panel_surface = NULL;
+
+    if (!setStartScreenSurfaces(*start_screen)) {
+        free((*start_screen)->textures);
+        free((*start_screen)->surfaces);
+        free(*start_screen);
+        *start_screen = NULL;
+        return false;
+    }
     setStartScreenRects(*start_screen);
-    setStartScreenLabels(*start_screen);
-    setStartScreenButtons(*start_screen);
+    if (!setStartScreenLabels(*start_screen)) {
+        SDL_DestroySurface((*start_screen)->surfaces->background_surface);
+        SDL_DestroySurface((*start_screen)->surfaces->left_panel_surface);
+        SDL_DestroySurface((*start_screen)->surfaces->right_panel_surface);
+        free((*start_screen)->textures);
+        free((*start_screen)->surfaces);
+        free(*start_screen);
+        *start_screen = NULL;
+        return false;
+    }
+    if (!setStartScreenButtons(*start_screen)) {
+        SDL_DestroySurface((*start_screen)->surfaces->background_surface);
+        SDL_DestroySurface((*start_screen)->surfaces->left_panel_surface);
+        SDL_DestroySurface((*start_screen)->surfaces->right_panel_surface);
+        destroyLabel(&(*start_screen)->game_label);
+        destroyLabel(&(*start_screen)->left_panel_label);
+        destroyLabel(&(*start_screen)->right_panel_label);
+        free((*start_screen)->textures);
+        free((*start_screen)->surfaces);
+        free(*start_screen);
+        *start_screen = NULL;
+        return false;
+    }
     return true;
 }
 
@@ -62,6 +99,8 @@ bool setStartScreenTextures(const StartScreen* start_screen, SDL_Renderer* rende
     start_screen->surfaces->background_surface = NULL;
     if (!start_screen->textures->background_texture) {
         SDL_Log("Failed to create texture: %s", SDL_GetError());
+        SDL_DestroySurface(start_screen->surfaces->left_panel_surface);
+        SDL_DestroySurface(start_screen->surfaces->right_panel_surface);
         return false;
     }
 
@@ -71,6 +110,8 @@ bool setStartScreenTextures(const StartScreen* start_screen, SDL_Renderer* rende
     start_screen->surfaces->left_panel_surface = NULL;
     if (!start_screen->textures->left_panel_texture) {
         SDL_Log("Failed to create texture: %s", SDL_GetError());
+        SDL_DestroySurface(start_screen->surfaces->right_panel_surface);
+        SDL_DestroyTexture(start_screen->textures->background_texture);
         return false;
     }
 
@@ -80,13 +121,16 @@ bool setStartScreenTextures(const StartScreen* start_screen, SDL_Renderer* rende
     start_screen->surfaces->right_panel_surface = NULL;
     if (!start_screen->textures->right_panel_texture) {
         SDL_Log("Failed to create texture: %s", SDL_GetError());
+        SDL_DestroyTexture(start_screen->textures->background_texture);
+        SDL_DestroyTexture(start_screen->textures->left_panel_texture);
         return false;
     }
+
     return true;
 }
 
 void destroyStartScreen(StartScreen** start_screen) {
-    if (*start_screen == NULL) return;
+    if (start_screen == NULL || *start_screen == NULL) return;
     destroyLabel(&(*start_screen)->game_label);
     destroyLabel(&(*start_screen)->left_panel_label);
     destroyLabel(&(*start_screen)->right_panel_label);
@@ -167,19 +211,43 @@ void startScreenMouseMoved(const StartScreen* start_screen, SDL_FPoint mouse_pos
  *----------------------------------------------------------------------------------------------------------------------
  */
 
-static void setStartScreenSurfaces(const StartScreen* start_screen) {
-    start_screen->surfaces->background_surface = IMG_Load("game_data/textures/start_screen/background.png");
+static bool setStartScreenSurfaces(const StartScreen* start_screen) {
+    // get directory
+    const char* base_path = SDL_GetBasePath();
+    if (!base_path) {
+        SDL_Log("Could not determine base path: %s", SDL_GetError());
+        return false;
+    }
+    char target_dir[512];
+    SDL_snprintf(target_dir, sizeof(target_dir), "%sgame_data/textures/start_screen/", base_path);
+    // background
+    char background_dir[512];
+    SDL_snprintf(background_dir, sizeof(background_dir), "%sbackground.png", target_dir);
+    start_screen->surfaces->background_surface = IMG_Load(background_dir);
     if (!start_screen->surfaces->background_surface) {
         SDL_Log("Failed to load image: %s", SDL_GetError());
+        return false;
     }
-    start_screen->surfaces->left_panel_surface = IMG_Load("game_data/textures/start_screen/left_panel.png");
+    // left panel
+    char left_panel_dir[512];
+    SDL_snprintf(left_panel_dir, sizeof(left_panel_dir), "%sleft_panel.png", target_dir);
+    start_screen->surfaces->left_panel_surface = IMG_Load(left_panel_dir);
     if (!start_screen->surfaces->left_panel_surface) {
         SDL_Log("Failed to load image: %s", SDL_GetError());
+        SDL_DestroySurface(start_screen->surfaces->background_surface);
+        return false;
     }
-    start_screen->surfaces->right_panel_surface = IMG_Load("game_data/textures/start_screen/right_panel.png");
+    // right panel
+    char right_panel_dir[512];
+    SDL_snprintf(right_panel_dir, sizeof(right_panel_dir), "%sright_panel.png", target_dir);
+    start_screen->surfaces->right_panel_surface = IMG_Load(right_panel_dir);
     if (!start_screen->surfaces->right_panel_surface) {
         SDL_Log("Failed to load image: %s", SDL_GetError());
+        SDL_DestroySurface(start_screen->surfaces->background_surface);
+        SDL_DestroySurface(start_screen->surfaces->left_panel_surface);
+        return false;
     }
+    return true;
 }
 
 static void setStartScreenRects(StartScreen* start_screen) {
@@ -197,7 +265,7 @@ static void setStartScreenRects(StartScreen* start_screen) {
     };
 }
 
-static void setStartScreenLabels(StartScreen* start_screen) {
+static bool setStartScreenLabels(StartScreen* start_screen) {
     /*
      * background labels
      */
@@ -221,10 +289,15 @@ static void setStartScreenLabels(StartScreen* start_screen) {
     };
     LabelTextData text_data;
     setDefaultLabelTextData(&text_data);
-    initLabel(&start_screen->left_panel_label, left_label_rect, (SDL_Color) {.r = 255, .g = 255, .b = 255, .a = 0},
-        style_data, text_data);
-    initLabel(&start_screen->right_panel_label, right_label_rect, (SDL_Color) {.r = 255, .g = 255, .b = 255, .a = 0},
-        style_data, text_data);
+    if (!initLabel(&start_screen->left_panel_label, left_label_rect, (SDL_Color) {.r = 255, .g = 255, .b = 255, .a = 0},
+            style_data, text_data)) {
+        return false;
+    }
+    if (!initLabel(&start_screen->right_panel_label, right_label_rect,
+            (SDL_Color) {.r = 255, .g = 255, .b = 255, .a = 0}, style_data, text_data)) {
+        destroyLabel(&start_screen->left_panel_label);
+        return false;
+    }
 
     /*
      * game label
@@ -252,11 +325,16 @@ static void setStartScreenLabels(StartScreen* start_screen) {
         .w = 800.0f,
         .h = 220.0f
     };
-    initLabel(&start_screen->game_label, rect, (SDL_Color) {.r = 75, .g = 50, .b = 50, .a = 100}, game_label_style_data,
-        game_label_text_data);
+    if (!initLabel(&start_screen->game_label, rect, (SDL_Color) {.r = 75, .g = 50, .b = 50, .a = 100},
+            game_label_style_data, game_label_text_data)) {
+        destroyLabel(&start_screen->left_panel_label);
+        destroyLabel(&start_screen->right_panel_label);
+        return false;
+    }
+    return true;
 }
 
-static void setStartScreenButtons(StartScreen* start_screen) {
+static bool setStartScreenButtons(StartScreen* start_screen) {
     //consistent data
     const float x = (WINDOW_WIDTH - 800.0f) / 2.0f;
     const float y = 365.0f;
@@ -290,25 +368,47 @@ static void setStartScreenButtons(StartScreen* start_screen) {
     setLabelTextData(&play_label_text_data, play_label_text, FONT_KLARISSA, font_size, line_spacing,
         vertical_text_margin, horizontal_text_margin, vertical_text_alignment, horizontal_text_alignment, text_color);
     Label* play_label = NULL;
-    initLabel(&play_label, (SDL_FRect) {.x = x, .y = y, .w = width, .h = height}, fill_color, style_data,
-        play_label_text_data);
-    initButton(&start_screen->play_button, play_label, color_data);
+    if (!initLabel(&play_label, (SDL_FRect) {.x = x, .y = y, .w = width, .h = height}, fill_color, style_data,
+            play_label_text_data)) {
+        return false;
+    }
+    if (!initButton(&start_screen->play_button, play_label, color_data)) {
+        destroyLabel(&play_label);
+        return false;
+    }
     //settings button
     LabelTextData settings_label_text_data;
     const char* settings_label_text = "Settings";
     setLabelTextData(&settings_label_text_data, settings_label_text, FONT_KLARISSA, font_size, line_spacing,
         vertical_text_margin, horizontal_text_margin, vertical_text_alignment, horizontal_text_alignment, text_color);
     Label* settings_label = NULL;
-    initLabel(&settings_label, (SDL_FRect) {.x = x, .y = y + height + spacing, .w = width, .h = height}, fill_color,
-        style_data, settings_label_text_data);
-    initButton(&start_screen->settings_button, settings_label, color_data);
+    if (!initLabel(&settings_label, (SDL_FRect) {.x = x, .y = y + height + spacing, .w = width, .h = height},
+            fill_color, style_data, settings_label_text_data)) {
+        destroyButton(&start_screen->play_button);
+        return false;
+    }
+    if (!initButton(&start_screen->settings_button, settings_label, color_data)) {
+        destroyButton(&start_screen->play_button);
+        destroyLabel(&settings_label);
+        return false;
+    }
     //exit button
     LabelTextData exit_label_text_data;
     const char* exit_label_text = "Exit";
     setLabelTextData(&exit_label_text_data, exit_label_text, FONT_KLARISSA, font_size, line_spacing,
         vertical_text_margin, horizontal_text_margin, vertical_text_alignment, horizontal_text_alignment, text_color);
     Label* exit_label = NULL;
-    initLabel(&exit_label, (SDL_FRect) {.x = x, .y = y + (height + spacing) * 2, .w = width, .h = height}, fill_color,
-        style_data, exit_label_text_data);
-    initButton(&start_screen->exit_button, exit_label, color_data);
+    if (!initLabel(&exit_label, (SDL_FRect) {.x = x, .y = y + (height + spacing) * 2, .w = width, .h = height},
+            fill_color, style_data, exit_label_text_data)) {
+        destroyButton(&start_screen->play_button);
+        destroyButton(&start_screen->settings_button);
+        return false;
+    }
+    if (!initButton(&start_screen->exit_button, exit_label, color_data)) {
+        destroyButton(&start_screen->play_button);
+        destroyButton(&start_screen->settings_button);
+        destroyLabel(&exit_label);
+        return false;
+    }
+    return true;
 }

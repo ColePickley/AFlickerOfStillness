@@ -1,5 +1,6 @@
 #include "saves_screen.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <SDL3_image/SDL_image.h>
 #include "../constants.h"
@@ -11,11 +12,11 @@
  *----------------------------------------------------------------------------------------------------------------------
  */
 
-static void setSavesScreenSurfaces(const SavesScreen* saves_screen);
+static bool setSavesScreenSurfaces(const SavesScreen* saves_screen);
 
-static void setSavesScreenLabels(SavesScreen* saves_screen);
+static bool setSavesScreenLabels(SavesScreen* saves_screen);
 
-static void setSavesScreenButtons(SavesScreen* saves_screen);
+static bool setSavesScreenButtons(SavesScreen* saves_screen);
 
 static void setSavesScreenRects(SavesScreen* saves_screen);
 
@@ -27,14 +28,62 @@ static void setSavesScreenRects(SavesScreen* saves_screen);
 
 bool initSavesScreen(SavesScreen** saves_screen) {
     *saves_screen = malloc(sizeof(SavesScreen));
-    if (*saves_screen == NULL) return false;
+    if (*saves_screen == NULL) {
+        printf("Failed to allocate SavesScreen");
+        return false;
+    }
+
     (*saves_screen)->surfaces = malloc(sizeof(SavesScreenSurfaces));
-    if ((*saves_screen)->surfaces == NULL) return false;
+    if ((*saves_screen)->surfaces == NULL) {
+        free(*saves_screen);
+        *saves_screen = NULL;
+        return false;
+    }
+
     (*saves_screen)->textures = malloc(sizeof(SavesScreenTextures));
-    if ((*saves_screen)->textures == NULL) return false;
-    setSavesScreenSurfaces(*saves_screen);
-    setSavesScreenLabels(*saves_screen);
-    setSavesScreenButtons(*saves_screen);
+    if ((*saves_screen)->textures == NULL) {
+        free((*saves_screen)->surfaces);
+        free(*saves_screen);
+        *saves_screen = NULL;
+        return false;
+    }
+
+    if (!setSavesScreenSurfaces(*saves_screen)) {
+        free((*saves_screen)->surfaces);
+        free((*saves_screen)->textures);
+        free(*saves_screen);
+        *saves_screen = NULL;
+        return false;
+    }
+
+    if (!setSavesScreenLabels(*saves_screen)) {
+        SDL_DestroySurface((*saves_screen)->surfaces->background_surface);
+        SDL_DestroySurface((*saves_screen)->surfaces->left_panel_surface);
+        SDL_DestroySurface((*saves_screen)->surfaces->right_panel_surface);
+        SDL_DestroySurface((*saves_screen)->surfaces->delete_save_surface);
+        free((*saves_screen)->surfaces);
+        free((*saves_screen)->textures);
+        free(*saves_screen);
+        *saves_screen = NULL;
+        return false;
+    }
+
+    if (!setSavesScreenButtons(*saves_screen)) {
+        destroyLabel(&(*saves_screen)->saves_label);
+        destroyLabel(&(*saves_screen)->left_panel_label);
+        destroyLabel(&(*saves_screen)->right_panel_label);
+        destroyLabel(&(*saves_screen)->select_save_label);
+        SDL_DestroySurface((*saves_screen)->surfaces->background_surface);
+        SDL_DestroySurface((*saves_screen)->surfaces->left_panel_surface);
+        SDL_DestroySurface((*saves_screen)->surfaces->right_panel_surface);
+        SDL_DestroySurface((*saves_screen)->surfaces->delete_save_surface);
+        free((*saves_screen)->surfaces);
+        free((*saves_screen)->textures);
+        free(*saves_screen);
+        *saves_screen = NULL;
+        return false;
+    }
+
     setSavesScreenRects(*saves_screen);
     return true;
 }
@@ -46,6 +95,9 @@ bool setSavesScreenTextures(const SavesScreen* saves_screen, SDL_Renderer* rende
     saves_screen->surfaces->background_surface = NULL;
     if (!saves_screen->textures->background_texture) {
         SDL_Log("Failed to create texture: %s", SDL_GetError());
+        SDL_DestroySurface(saves_screen->surfaces->left_panel_surface);
+        SDL_DestroySurface(saves_screen->surfaces->right_panel_surface);
+        SDL_DestroySurface(saves_screen->surfaces->delete_save_surface);
         return false;
     }
 
@@ -55,6 +107,9 @@ bool setSavesScreenTextures(const SavesScreen* saves_screen, SDL_Renderer* rende
     saves_screen->surfaces->left_panel_surface = NULL;
     if (!saves_screen->textures->left_panel_texture) {
         SDL_Log("Failed to create texture: %s", SDL_GetError());
+        SDL_DestroySurface(saves_screen->surfaces->right_panel_surface);
+        SDL_DestroySurface(saves_screen->surfaces->delete_save_surface);
+        SDL_DestroyTexture(saves_screen->textures->background_texture);
         return false;
     }
 
@@ -64,6 +119,9 @@ bool setSavesScreenTextures(const SavesScreen* saves_screen, SDL_Renderer* rende
     saves_screen->surfaces->right_panel_surface = NULL;
     if (!saves_screen->textures->right_panel_texture) {
         SDL_Log("Failed to create texture: %s", SDL_GetError());
+        SDL_DestroySurface(saves_screen->surfaces->delete_save_surface);
+        SDL_DestroyTexture(saves_screen->textures->background_texture);
+        SDL_DestroyTexture(saves_screen->textures->left_panel_texture);
         return false;
     }
 
@@ -73,6 +131,9 @@ bool setSavesScreenTextures(const SavesScreen* saves_screen, SDL_Renderer* rende
     saves_screen->surfaces->delete_save_surface = NULL;
     if (!saves_screen->textures->delete_save_texture) {
         SDL_Log("Failed to create texture: %s", SDL_GetError());
+        SDL_DestroyTexture(saves_screen->textures->background_texture);
+        SDL_DestroyTexture(saves_screen->textures->left_panel_texture);
+        SDL_DestroyTexture(saves_screen->textures->right_panel_texture);
         return false;
     }
 
@@ -81,7 +142,7 @@ bool setSavesScreenTextures(const SavesScreen* saves_screen, SDL_Renderer* rende
 }
 
 void destroySavesScreen(SavesScreen** saves_screen) {
-    if (*saves_screen == NULL) return;
+    if (saves_screen == NULL || *saves_screen == NULL) return;
     destroyLabel(&(*saves_screen)->saves_label);
     destroyLabel(&(*saves_screen)->left_panel_label);
     destroyLabel(&(*saves_screen)->right_panel_label);
@@ -187,7 +248,8 @@ void savesScreenMousePressed(const SavesScreen* saves_screen, const SDL_FPoint m
     }
 }
 
-ScreenChange savesScreenMouseReleased(SavesScreen* saves_screen, const SDL_FPoint mouse_pos, GameData* game_data) {
+ScreenChange savesScreenMouseReleased(SavesScreen* saves_screen, const SDL_FPoint mouse_pos, GameData* game_data,
+        bool* program_running) {
     bool button_released = false;
     for (int i = 0; i < 3; i++) {
         if (saves_screen->save_buttons[i]->is_selected) {
@@ -223,7 +285,10 @@ ScreenChange savesScreenMouseReleased(SavesScreen* saves_screen, const SDL_FPoin
             destroyButton(&saves_screen->save_buttons[i]);
         }
         destroyButton(&saves_screen->delete_save_button);
-        setSavesScreenButtons(saves_screen);
+        if (!setSavesScreenButtons(saves_screen)) {
+            *program_running = false;
+            return NO_CHANGE;
+        }
     }
 
     if (!button_released) {
@@ -250,26 +315,57 @@ void savesScreenMouseMoved(const SavesScreen* saves_screen, SDL_FPoint mouse_pos
  *----------------------------------------------------------------------------------------------------------------------
  */
 
-static void setSavesScreenSurfaces(const SavesScreen* saves_screen) {
-    saves_screen->surfaces->background_surface = IMG_Load("game_data/textures/saves_screen/background.png");
+static bool setSavesScreenSurfaces(const SavesScreen* saves_screen) {
+    // get directory
+    const char* base_path = SDL_GetBasePath();
+    if (!base_path) {
+        SDL_Log("Could not determine base path: %s", SDL_GetError());
+        return false;
+    }
+    char target_dir[512];
+    SDL_snprintf(target_dir, sizeof(target_dir), "%sgame_data/textures/saves_screen/", base_path);
+    // background
+    char background_dir[512];
+    SDL_snprintf(background_dir, sizeof(background_dir), "%sbackground.png", target_dir);
+    saves_screen->surfaces->background_surface = IMG_Load(background_dir);
     if (!saves_screen->surfaces->background_surface) {
         SDL_Log("Failed to load image: %s", SDL_GetError());
+        return false;
     }
-    saves_screen->surfaces->left_panel_surface = IMG_Load("game_data/textures/saves_screen/left_panel.png");
+    // left panel
+    char left_panel_dir[512];
+    SDL_snprintf(left_panel_dir, sizeof(left_panel_dir), "%sleft_panel.png", target_dir);
+    saves_screen->surfaces->left_panel_surface = IMG_Load(left_panel_dir);
     if (!saves_screen->surfaces->left_panel_surface) {
         SDL_Log("Failed to load image: %s", SDL_GetError());
+        SDL_DestroySurface(saves_screen->surfaces->background_surface);
+        return false;
     }
-    saves_screen->surfaces->right_panel_surface = IMG_Load("game_data/textures/saves_screen/right_panel.png");
+    // right panel
+    char right_panel_dir[512];
+    SDL_snprintf(right_panel_dir, sizeof(right_panel_dir), "%sright_panel.png", target_dir);
+    saves_screen->surfaces->right_panel_surface = IMG_Load(right_panel_dir);
     if (!saves_screen->surfaces->right_panel_surface) {
         SDL_Log("Failed to load image: %s", SDL_GetError());
+        SDL_DestroySurface(saves_screen->surfaces->background_surface);
+        SDL_DestroySurface(saves_screen->surfaces->left_panel_surface);
+        return false;
     }
-    saves_screen->surfaces->delete_save_surface = IMG_Load("game_data/textures/saves_screen/trash_can.png");
+    // delete save
+    char delete_save_dir[512];
+    SDL_snprintf(delete_save_dir, sizeof(delete_save_dir), "%strash_can.png", target_dir);
+    saves_screen->surfaces->delete_save_surface = IMG_Load(delete_save_dir);
     if (!saves_screen->surfaces->delete_save_surface) {
         SDL_Log("Failed to load image: %s", SDL_GetError());
+        SDL_DestroySurface(saves_screen->surfaces->background_surface);
+        SDL_DestroySurface(saves_screen->surfaces->left_panel_surface);
+        SDL_DestroySurface(saves_screen->surfaces->right_panel_surface);
+        return false;
     }
+    return true;
 }
 
-static void setSavesScreenLabels(SavesScreen* saves_screen) {
+static bool setSavesScreenLabels(SavesScreen* saves_screen) {
     /*
      * Panel labels
      */
@@ -291,11 +387,17 @@ static void setSavesScreenLabels(SavesScreen* saves_screen) {
         .bevel_radius = 0.0f,
         .border_color = {.r = 0, .g = 0, .b = 0, .a = 100}
     };
-    const LabelTextData text_data = {};
-    initLabel(&saves_screen->left_panel_label, left_label_rect, (SDL_Color) {.r = 255, .g = 255, .b = 255, .a = 0},
-        style_data, text_data);
-    initLabel(&saves_screen->right_panel_label, right_label_rect, (SDL_Color) {.r = 255, .g = 255, .b = 255, .a = 0},
-        style_data, text_data);
+    LabelTextData text_data;
+    setDefaultLabelTextData(&text_data);
+    if (!initLabel(&saves_screen->left_panel_label, left_label_rect, (SDL_Color) {.r = 255, .g = 255, .b = 255, .a = 0},
+            style_data, text_data)) {
+        return false;
+    }
+    if (!initLabel(&saves_screen->right_panel_label, right_label_rect,
+            (SDL_Color) {.r = 255, .g = 255, .b = 255, .a = 0}, style_data, text_data)) {
+        destroyLabel(&saves_screen->left_panel_label);
+        return false;
+    }
 
     /*
      * select save label
@@ -323,8 +425,12 @@ static void setSavesScreenLabels(SavesScreen* saves_screen) {
         .w = 800.0f,
         .h = 120.0f
     };
-    initLabel(&saves_screen->select_save_label, select_save_rect, (SDL_Color) {.r = 75, .g = 50, .b = 50, .a = 100},
-        select_save_style_data, select_save_text_data);
+    if (!initLabel(&saves_screen->select_save_label, select_save_rect,
+            (SDL_Color) {.r = 75, .g = 50, .b = 50, .a = 100}, select_save_style_data, select_save_text_data)) {
+        destroyLabel(&saves_screen->left_panel_label);
+        destroyLabel(&saves_screen->right_panel_label);
+        return false;
+    }
 
     /*
      * saves label
@@ -343,11 +449,17 @@ static void setSavesScreenLabels(SavesScreen* saves_screen) {
         .w = 800.0f,
         .h = 480.0f
     };
-    initLabel(&saves_screen->saves_label, saves_rect, (SDL_Color) {.r = 200, .g = 200, .b = 200, .a = 100},
-        saves_style_data, saves_text_data);
+    if (!initLabel(&saves_screen->saves_label, saves_rect, (SDL_Color) {.r = 200, .g = 200, .b = 200, .a = 100},
+            saves_style_data, saves_text_data)) {
+        destroyLabel(&saves_screen->left_panel_label);
+        destroyLabel(&saves_screen->right_panel_label);
+        destroyLabel(&saves_screen->select_save_label);
+        return false;
+    }
+    return true;
 }
 
-static void setSavesScreenButtons(SavesScreen* saves_screen) {
+static bool setSavesScreenButtons(SavesScreen* saves_screen) {
     /*
      * consistent data
      */
@@ -393,8 +505,13 @@ static void setSavesScreenButtons(SavesScreen* saves_screen) {
         .h = back_button_height
     };
     Label* back_button_label = NULL;
-    initLabel(&back_button_label, back_button_rect, fill_color, style_data, back_button_text_data);
-    initButton(&saves_screen->back_button, back_button_label, color_data);
+    if (!initLabel(&back_button_label, back_button_rect, fill_color, style_data, back_button_text_data)) {
+        return false;
+    }
+    if (!initButton(&saves_screen->back_button, back_button_label, color_data)) {
+        destroyLabel(&back_button_label);
+        return false;
+    }
 
     /*
      * play button
@@ -415,8 +532,15 @@ static void setSavesScreenButtons(SavesScreen* saves_screen) {
         .h = play_button_height
     };
     Label* play_button_label = NULL;
-    initLabel(&play_button_label, play_button_rect, fill_color, style_data, play_button_text_data);
-    initButton(&saves_screen->play_button, play_button_label, color_data);
+    if (!initLabel(&play_button_label, play_button_rect, fill_color, style_data, play_button_text_data)) {
+        destroyButton(&saves_screen->back_button);
+        return false;
+    }
+    if (!initButton(&saves_screen->play_button, play_button_label, color_data)) {
+        destroyButton(&saves_screen->back_button);
+        destroyLabel(&play_button_label);
+        return false;
+    }
 
     /*
      * save buttons
@@ -443,9 +567,20 @@ static void setSavesScreenButtons(SavesScreen* saves_screen) {
             vertical_text_margin, horizontal_text_margin, vertical_text_alignment, horizontal_text_alignment,
             text_color);
         Label* save_label = NULL;
-        initLabel(&save_label, (SDL_FRect) {.x = x, .y = y + (height + spacing) * (float) i, .w = width, .h = height},
-            fill_color, style_data, save_text_data);
-        initButton(&saves_screen->save_buttons[i], save_label, color_data);
+        SDL_FRect save_label_rect = {.x = x, .y = y + (height + spacing) * (float) i, .w = width, .h = height};
+        if (!initLabel(&save_label, save_label_rect, fill_color, style_data, save_text_data)) {
+            destroyButton(&saves_screen->back_button);
+            destroyButton(&saves_screen->play_button);
+            for (int j = 0; j < i; j++) destroyButton(&saves_screen->save_buttons[j]);
+            return false;
+        }
+        if (!initButton(&saves_screen->save_buttons[i], save_label, color_data)) {
+            destroyButton(&saves_screen->back_button);
+            destroyButton(&saves_screen->play_button);
+            for (int j = 0; j < i; j++) destroyButton(&saves_screen->save_buttons[j]);
+            destroyLabel(&save_label);
+            return false;
+        }
     }
 
     /*
@@ -467,8 +602,13 @@ static void setSavesScreenButtons(SavesScreen* saves_screen) {
         .w = height - 30,
         .h = height - 30
     };
-    initLabel(&delete_save_label, delete_save_label_rect, delete_save_fill_color, delete_save_style_data,
-        delete_save_text_data);
+    if (!initLabel(&delete_save_label, delete_save_label_rect, delete_save_fill_color, delete_save_style_data,
+            delete_save_text_data)) {
+        destroyButton(&saves_screen->back_button);
+        destroyButton(&saves_screen->play_button);
+        for (int i = 0; i < 3; i++) destroyButton(&saves_screen->save_buttons[i]);
+        return false;
+    }
     ButtonColorData delete_save_color_data = {
         .fill_idle_color = delete_save_fill_color,
         .fill_click_color = {.r = 100, .g = 100, .b = 100, .a = 255},
@@ -477,7 +617,14 @@ static void setSavesScreenButtons(SavesScreen* saves_screen) {
         .text_idle_color = {.r = 0, .g = 0, .b = 0, .a = 0},
         .text_click_color = {.r = 0, .g = 0, .b = 0, .a = 0}
     };
-    initButton(&saves_screen->delete_save_button, delete_save_label, delete_save_color_data);
+    if (!initButton(&saves_screen->delete_save_button, delete_save_label, delete_save_color_data)) {
+        destroyButton(&saves_screen->back_button);
+        destroyButton(&saves_screen->play_button);
+        for (int i = 0; i < 3; i++) destroyButton(&saves_screen->save_buttons[i]);
+        destroyLabel(&delete_save_label);
+        return false;
+    }
+    return true;
 }
 
 static void setSavesScreenRects(SavesScreen* saves_screen) {
