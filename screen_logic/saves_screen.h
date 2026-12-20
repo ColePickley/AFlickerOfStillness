@@ -37,7 +37,7 @@ typedef struct {
 
 bool initSavesScreen(SavesScreen** saves_screen);
 
-void setSavesScreenTextures(const SavesScreen* saves_screen, SDL_Renderer* renderer);
+bool setSavesScreenTextures(const SavesScreen* saves_screen, SDL_Renderer* renderer);
 
 void destroySavesScreen(SavesScreen** saves_screen);
 

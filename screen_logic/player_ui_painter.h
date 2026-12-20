@@ -19,7 +19,7 @@ typedef struct {
 
 bool initPlayerUIPainter(PlayerUIPainter** ui_painter, GameData* game_data);
 
-void setPlayerUIPainterTextures(PlayerUIPainter* ui_painter, SDL_Renderer* renderer);
+bool setPlayerUIPainterTextures(PlayerUIPainter* ui_painter, SDL_Renderer* renderer);
 
 void destroyPlayerUIPainter(PlayerUIPainter** ui_painter);
 

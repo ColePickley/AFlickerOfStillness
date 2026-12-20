@@ -25,6 +25,7 @@ typedef struct {
     int x;
     int y;
     CheckpointPage* current_page;
+    CheckpointPage* start_page;
 }Checkpoint;
 
 typedef struct CheckpointQueueNode CheckpointQueueNode;

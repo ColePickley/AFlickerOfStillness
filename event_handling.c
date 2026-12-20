@@ -14,6 +14,8 @@ static void keyDown(EventData* event_data, SDL_Event event, const ScreenData* sc
 static void keyUp(SDL_Renderer* renderer, const EventData* event_data, SDL_Event event, ScreenData* screen_data,
     const UserData* user_data, GameData* game_data, SDL_Window* window);
 
+static void windowFocusLost(EventData* event_data, Player* player);
+
 /*
  *----------------------------------------------------------------------------------------------------------------------
  * Function Implementations
@@ -43,6 +45,9 @@ void handleEvents(ScreenData* screen_data, SDL_Renderer* renderer, GameData** ga
             case SDL_EVENT_KEY_UP:
                 keyUp(renderer, event_data, event, screen_data, user_data, *game_data, window);
                 break;
+            case SDL_EVENT_WINDOW_FOCUS_LOST:
+                windowFocusLost(event_data, (*game_data)->player);
+                break;
             default:
                 break;
         }
@@ -67,8 +72,8 @@ static void mouseButtonUp(SDL_Renderer* renderer, EventData* event_data, SDL_Eve
     const SDL_FPoint pt = { .x = event.button.x, .y = event.button.y };
     const bool mouse_in_bounds = pt.x >= 0 && pt.y >= 0 && pt.x <= WINDOW_WIDTH && pt.y <= WINDOW_HEIGHT;
     event_data->mouse_down = false;
+    mouseReleased(screen_data, pt, renderer, program_running, game_data, user_data, window);
     if (mouse_in_bounds) {
-        mouseReleased(screen_data, pt, renderer, program_running, game_data, user_data, window);
         const uint64_t mouse_up_time = SDL_GetPerformanceCounter();
         const double time_elapsed = (double) (mouse_up_time - event_data->mouse_down_time) /
             (double) SDL_GetPerformanceFrequency();
@@ -109,4 +114,14 @@ static void keyUp(SDL_Renderer* renderer, const EventData* event_data, const SDL
             keyClicked(screen_data, event_data->current_keycode, renderer, game_data, user_data, window);
         }
     }
+}
+
+static void windowFocusLost(EventData* event_data, Player* player) {
+    event_data->mouse_down = false;
+    player->is_sprinting = false;
+    player->attacking = false;
+    player->w_pressed = false;
+    player->a_pressed = false;
+    player->s_pressed = false;
+    player->d_pressed = false;
 }

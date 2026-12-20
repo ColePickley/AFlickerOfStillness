@@ -24,13 +24,11 @@ extern stbtt_fontinfo g_font_klarissa;
 extern uint8_t* g_font_buffer_pixeloid;
 extern stbtt_fontinfo g_font_pixeloid;
 
-bool initPainter();
+bool initPainter(void);
 
-void destroyPainter();
+void destroyPainter(void);
 
 void paintPolygon(SDL_Renderer* renderer, int num_pts, const SDL_FPoint points[num_pts], SDL_Color color);
-
-void paintFilledEllipse(SDL_Renderer* renderer, Ellipse e, SDL_Color color);
 
 void paintCircle(SDL_Renderer* renderer, const Circle* c, SDL_Color color);
 

@@ -19,8 +19,8 @@ typedef struct {
     float view_bob_state;
     SDL_Surface* map_surfaces[MAX_NUM_MAP_TEXTURES];
     SDL_Texture* map_textures[MAX_NUM_MAP_TEXTURES];
-    SDL_Surface* entity_surfaces[MAX_NUM_MAP_TEXTURES];
-    SDL_Texture* entity_textures[MAX_NUM_MAP_TEXTURES];
+    SDL_Surface* entity_surfaces[MAX_NUM_ENTITY_TEXTURES];
+    SDL_Texture* entity_textures[MAX_NUM_ENTITY_TEXTURES];
     SDL_Surface* sky_surface;
     SDL_Texture* sky_texture;
     PlayerUIPainter* ui_painter;
@@ -28,7 +28,7 @@ typedef struct {
 
 bool initGameScreen(GameScreen** game_screen, GameData* game_data);
 
-void setGameScreenTextures(GameScreen* game_screen, SDL_Renderer* renderer);
+bool setGameScreenTextures(GameScreen* game_screen, SDL_Renderer* renderer);
 
 void destroyGameScreen(GameScreen** game_screen);
 

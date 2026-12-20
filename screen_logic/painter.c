@@ -11,7 +11,7 @@ stbtt_fontinfo g_font_klarissa;
 uint8_t* g_font_buffer_pixeloid;
 stbtt_fontinfo g_font_pixeloid;
 
-bool initPainter() {
+bool initPainter(void) {
 
     /*
      * Klarissa
@@ -53,6 +53,8 @@ bool initPainter() {
     FILE* font_file_2 = fopen(font_path_2, "rb");
     if (!font_file_2) {
         fprintf(stderr, "Failed to open g_font file: %s\n", font_path_2);
+        free(g_font_buffer_klarissa);
+        g_font_buffer_klarissa = NULL;
         return false;
     }
 
@@ -62,6 +64,8 @@ bool initPainter() {
 
     g_font_buffer_pixeloid = malloc(size_2);
     if (!g_font_buffer_pixeloid) {
+        free(g_font_buffer_klarissa);
+        g_font_buffer_klarissa = NULL;
         fclose(font_file_2);
         return false;
     }
@@ -72,6 +76,8 @@ bool initPainter() {
     if (!stbtt_InitFont(&g_font_pixeloid, g_font_buffer_pixeloid,
             stbtt_GetFontOffsetForIndex(g_font_buffer_pixeloid, 0))) {
         fprintf(stderr, "Failed to initialize standard g_font structure.\n");
+        free(g_font_buffer_klarissa);
+        g_font_buffer_klarissa = NULL;
         free(g_font_buffer_pixeloid);
         g_font_buffer_pixeloid = NULL;
         return false;
@@ -80,7 +86,7 @@ bool initPainter() {
     return true;
 }
 
-void destroyPainter() {
+void destroyPainter(void) {
     if (g_font_buffer_klarissa) {
         free(g_font_buffer_klarissa);
         g_font_buffer_klarissa = NULL;
@@ -104,18 +110,6 @@ void paintPolygon(SDL_Renderer* renderer, const int num_pts, const SDL_FPoint po
         pts[i].tex_coord = (SDL_FPoint) {.x = 0.0f, .y = 0.0f};
     }
     SDL_RenderGeometry(renderer, NULL, pts, num_pts, NULL, 0);
-}
-
-void paintFilledEllipse(SDL_Renderer* renderer, const Ellipse e, const SDL_Color color) {
-    SDL_SetRenderDrawColor(renderer, color.r, color.g, color.b, color.a);
-    for (int x = (int) (e.x - e.rx); x <= (int) (e.x + e.rx); x++) {
-        for (int y = (int) (e.y - e.ry); y <= (int) (e.y + e.ry); y++) {
-            if (pow((float) y - e.y, 2) / pow(e.ry, 2) +
-                    pow((float) x - e.x, 2) / pow(e.rx, 2) <= 1) {
-                SDL_RenderPoint(renderer, (float) x, (float) y);
-            }
-        }
-    }
 }
 
 void paintCircle(SDL_Renderer* renderer, const Circle* c, const SDL_Color color) {
@@ -232,6 +226,9 @@ void paintGradientCircle(SDL_Renderer* renderer, const Circle* c, const SDL_Colo
 void paintText(SDL_Renderer* renderer, const char* text, const SDL_FPoint p, const float font_size,
         const SDL_Color color, const int font) {
     if (font == FONT_KLARISSA && !g_font_buffer_klarissa || font == FONT_PIXELOID && !g_font_buffer_pixeloid) {
+        return;
+    }
+    if (font != FONT_KLARISSA && font != FONT_PIXELOID) {
         return;
     }
     // get vertical g_font metrics

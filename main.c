@@ -10,18 +10,7 @@
 #include "program_data.h"
 #include "screen_logic/screen_logic.h"
 
-int main() {
-    SDL_SetHint(SDL_HINT_RENDER_DRIVER, "opengl");
-    EventData event_data = {
-        .mouse_down = false,
-        .mouse_down_time = 0,
-        .key_press_time = 0,
-        .current_keycode = 0
-    };
-    UserData* user_data;
-    initUserData(&user_data);
-    loadUserData(user_data);
-
+int main(void) {
     /*
      * Initialize SDL
      */
@@ -29,11 +18,35 @@ int main() {
         SDL_Log("SDL could not initialize! Error: %s", SDL_GetError());
         return 1;
     }
+
+    /*
+     * Initialize User and Event Data
+     */
+
+    EventData event_data = {
+        .mouse_down = false,
+        .mouse_down_time = 0,
+        .key_press_time = 0,
+        .current_keycode = 0
+    };
+    UserData* user_data;
+    if (!initUserData(&user_data)) {
+        printf("Error initializing user data!\n");
+        SDL_Quit();
+        return 1;
+    }
+    loadUserData(user_data);
+
+    /*
+     * Initialize SDL Window and Renderer
+     */
+
     SDL_Window* window = NULL;
     SDL_Renderer* renderer = NULL;
     if (!SDL_CreateWindowAndRenderer("A Flicker of Stillness: The Video Game",
         WINDOW_WIDTH, WINDOW_HEIGHT, SDL_WINDOW_RESIZABLE, &window, &renderer)) {
         SDL_Log("Window/Renderer creation failed! Error: %s", SDL_GetError());
+        destroyUserData(&user_data);
         SDL_Quit();
         return 1;
     }
@@ -47,24 +60,39 @@ int main() {
      */
 
     if (!initPainter()) {
-        SDL_Log("Critical Failure loading TrueType Font Engine!");
+        SDL_Log("Error initializing painter!\n");
+        destroyUserData(&user_data);
+        SDL_DestroyRenderer(renderer);
+        SDL_DestroyWindow(window);
         SDL_Quit();
         return 1;
     }
 
     /*
-     * Initialize screen data
+     * Initialize Screen and Game data
      */
 
     ScreenData* screen_data;
-    initScreenData(&screen_data, renderer, user_data);
-
-    /*
-     * Initialize Game Data
-     */
-
+    if (!initScreenData(&screen_data, renderer, user_data)) {
+        printf("Error initializing screen data!\n");
+        destroyUserData(&user_data);
+        destroyPainter();
+        SDL_DestroyRenderer(renderer);
+        SDL_DestroyWindow(window);
+        SDL_Quit();
+        return 1;
+    }
     GameData* game_data;
-    initGameData(&game_data);
+    if (!initGameData(&game_data)) {
+        printf("Error initializing game data!\n");
+        destroyUserData(&user_data);
+        destroyScreenData(&screen_data);
+        destroyPainter();
+        SDL_DestroyRenderer(renderer);
+        SDL_DestroyWindow(window);
+        SDL_Quit();
+        return 1;
+    }
 
     /*
      *  main game loop

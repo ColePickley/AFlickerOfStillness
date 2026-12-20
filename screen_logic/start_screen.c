@@ -55,21 +55,34 @@ bool initStartScreen(StartScreen** start_screen) {
     return true;
 }
 
-void setStartScreenTextures(const StartScreen* start_screen, SDL_Renderer* renderer) {
+bool setStartScreenTextures(const StartScreen* start_screen, SDL_Renderer* renderer) {
     start_screen->textures->background_texture =
         SDL_CreateTextureFromSurface(renderer, start_screen->surfaces->background_surface);
     SDL_DestroySurface(start_screen->surfaces->background_surface);
     start_screen->surfaces->background_surface = NULL;
+    if (!start_screen->textures->background_texture) {
+        SDL_Log("Failed to create texture: %s", SDL_GetError());
+        return false;
+    }
 
     start_screen->textures->left_panel_texture =
         SDL_CreateTextureFromSurface(renderer, start_screen->surfaces->left_panel_surface);
     SDL_DestroySurface(start_screen->surfaces->left_panel_surface);
     start_screen->surfaces->left_panel_surface = NULL;
+    if (!start_screen->textures->left_panel_texture) {
+        SDL_Log("Failed to create texture: %s", SDL_GetError());
+        return false;
+    }
 
     start_screen->textures->right_panel_texture =
         SDL_CreateTextureFromSurface(renderer, start_screen->surfaces->right_panel_surface);
     SDL_DestroySurface(start_screen->surfaces->right_panel_surface);
     start_screen->surfaces->right_panel_surface = NULL;
+    if (!start_screen->textures->right_panel_texture) {
+        SDL_Log("Failed to create texture: %s", SDL_GetError());
+        return false;
+    }
+    return true;
 }
 
 void destroyStartScreen(StartScreen** start_screen) {

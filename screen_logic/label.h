@@ -39,7 +39,7 @@ bool initLabel(Label** label, SDL_FRect rect, SDL_Color fill_color, LabelStyleDa
 
 void setDefaultLabelTextData(LabelTextData* text_data);
 
-void setLabelTextData(LabelTextData* text_data, const char* text, int font, float font_size, float line_spacing,
+bool setLabelTextData(LabelTextData* text_data, const char* text, int font, float font_size, float line_spacing,
     float vertical_text_margin, float horizontal_text_margin, int vertical_text_alignment,
     int horizontal_text_alignment, SDL_Color text_color);
 

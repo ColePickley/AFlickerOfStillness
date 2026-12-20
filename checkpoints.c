@@ -55,6 +55,7 @@ bool initCheckpoint(Checkpoint** checkpoint, const int x, const int y, Checkpoin
     (*checkpoint)->x = x;
     (*checkpoint)->y = y;
     (*checkpoint)->current_page = start_page;
+    (*checkpoint)->start_page = start_page;
     return true;
 }
 
@@ -63,7 +64,7 @@ void destroyCheckpoint(Checkpoint** checkpoint) {
         printf("Failed to destroy Checkpoint: Checkpoint is NULL\n");
         return;
     }
-    CheckpointPage* current_page = (*checkpoint)->current_page;
+    CheckpointPage* current_page = (*checkpoint)->start_page;
     while (current_page != NULL) {
         CheckpointPage* next_page = current_page->next_page;
         destroyCheckpointPage(&current_page);
@@ -125,10 +126,10 @@ bool enqueueCheckpoint(CheckpointQueue* queue, Checkpoint* checkpoint) {
     if (queue->back == NULL) {
         queue->front = new_node;
         queue->back = new_node;
-        return true;
+    } else {
+        queue->back->next = new_node;
+        queue->back = new_node;
     }
-    queue->back->next = new_node;
-    queue->back = new_node;
     queue->num_checkpoints++;
     return true;
 }

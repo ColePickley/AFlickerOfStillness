@@ -67,7 +67,7 @@ void paintLoadingOverlay(SDL_Renderer *renderer) {
     g_last_paint_time = SDL_GetTicks();
 }
 
-void resetLoadingOverlay() {
+void resetLoadingOverlay(void) {
     g_animation_state = 0.0f;
     g_last_paint_time = -1;
 }

@@ -70,13 +70,13 @@ void setDefaultLabelTextData(LabelTextData* text_data) {
     setLineHeight(&text_data->line_height, text_data->font_size, text_data->line_spacing, FONT_KLARISSA);
 }
 
-void setLabelTextData(LabelTextData* text_data, const char* text, const int font, const float font_size,
+bool setLabelTextData(LabelTextData* text_data, const char* text, const int font, const float font_size,
         const float line_spacing, const float vertical_text_margin, const float horizontal_text_margin,
         const int vertical_text_alignment, const int horizontal_text_alignment, const SDL_Color text_color) {
     text_data->num_lines = getNumLines(text);
     if (text_data->num_lines > MAX_NUM_LINES) {
         printf("Error setting LabelTextData: %d > MAX_NUM_LINES = %d\n", text_data->num_lines, MAX_NUM_LINES);
-        return;
+        return false;
     }
     text_data->font = font;
     text_data->font_size = font_size;
@@ -89,9 +89,11 @@ void setLabelTextData(LabelTextData* text_data, const char* text, const int font
     setLabelText(text_data->text, text, text_data->num_lines);
     setLineWidths(text_data->line_widths, text_data->text, font, text_data->num_lines, font_size);
     setLineHeight(&text_data->line_height, text_data->font_size, text_data->line_spacing, font);
+    return true;
 }
 
 void destroyLabel(Label** label) {
+    if (label == NULL || *label == NULL) return;
     free(*label);
     *label = NULL;
 }
@@ -107,7 +109,12 @@ static void setLabelText(char label_text[MAX_NUM_LINES][MAX_NUM_CHARS_PER_LINE],
     int line = 0;
     int character = 0;
     for (int i = 0; original_text[i] != '\0' && line < num_lines; i++) {
-        if (original_text[i] == '\n') {
+        if (character == MAX_NUM_CHARS_PER_LINE - 1 && original_text[i] != '\n') {
+            label_text[line][character] = '\0';
+            while (original_text[i] != '\n') i++;
+            line++;
+            character = 0;
+        } else if (original_text[i] == '\n') {
             label_text[line][character] = '\0';
             line++;
             character = 0;
@@ -419,6 +426,12 @@ int getNumLines(const char* text) {
 
 void setLineWidths(float line_widths[MAX_NUM_LINES], const char (*text)[MAX_NUM_CHARS_PER_LINE], const int font,
         const int num_lines, const float font_size) {
+    if (font == FONT_KLARISSA && !g_font_buffer_klarissa || font == FONT_PIXELOID && !g_font_buffer_pixeloid) {
+        return;
+    }
+    if (font != FONT_KLARISSA && font != FONT_PIXELOID) {
+        return;
+    }
     float scale;
     if (font == FONT_KLARISSA) {
         scale = stbtt_ScaleForPixelHeight(&g_font_klarissa, font_size);
@@ -471,6 +484,9 @@ static float getLineWidth(const char line[MAX_NUM_CHARS_PER_LINE], const float s
 
 void setLineHeight(float* line_height, const float font_size, const float line_spacing, const int font) {
     if (font == FONT_KLARISSA && !g_font_buffer_klarissa || font == FONT_PIXELOID && !g_font_buffer_pixeloid) {
+        return;
+    }
+    if (font != FONT_KLARISSA && font != FONT_PIXELOID) {
         return;
     }
     float scale;

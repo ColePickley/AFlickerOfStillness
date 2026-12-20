@@ -7,6 +7,6 @@ enum {
     FILE_SECTION_ENTITIES, FILE_SECTION_SKY_TEXTURE, FILE_SECTION_PLAYER
 };
 
-void readMap(GameData* game_data);
+bool readMap(GameData* game_data);
 
 #endif //AFLICKEROFSTILLNESS_MAP_READER_H

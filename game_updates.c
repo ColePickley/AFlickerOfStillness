@@ -59,8 +59,6 @@ static void updatePlayer(GameData* game_data) {
     }
     game_data->player->last_update_time = SDL_GetTicks();
 
-    movePlayer(game_data->player, &game_data->map_grid);
-
     if (game_data->player->primary_selected && game_data->player->primary_weapon != NULL &&
             game_data->player->primary_weapon->type == WEAPON_AUTOMATIC && game_data->player->attacking) {
         playerRangedAttack(game_data->player, &game_data->entities, game_data->num_entities);
@@ -216,10 +214,14 @@ static void updateEntities(GameData* game_data) {
             const double x = entity->x + sin(rotation) * 20;
             const double y = entity->y + cos(rotation) * 20;
             Entity* new_entity;
-            initDefaultEntity(&new_entity, entity->projectile_index, x, y);
+            if (!initDefaultEntity(&new_entity, entity->projectile_index, x, y)) {
+                continue;
+            }
             new_entity->x_direction = sin(rotation);
             new_entity->y_direction = cos(rotation);
-            addEntity(game_data, new_entity);
+            if (!addEntity(game_data, new_entity)) {
+                destroyEntity(&new_entity);
+            }
             game_data->entities[j]->last_ranged_attack_time = SDL_GetTicks();
         }
     }

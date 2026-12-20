@@ -48,10 +48,7 @@ bool initWeapon(Weapon** weapon, const int weapon_id, int entity_id, const int m
 }
 
 void destroyWeapon(Weapon** weapon) {
-    if (weapon == NULL || *weapon == NULL) {
-        printf("Failed to destroy Weapon: Weapon is NULL");
-        return;
-    }
+    if (weapon == NULL || *weapon == NULL) return;
     free(*weapon);
     *weapon = NULL;
 }
@@ -161,5 +158,5 @@ static bool setWeaponInfo(Weapon* weapon) {
         }
     }
     fclose(file);
-    return true;
+    return id_found;
 }

@@ -33,7 +33,7 @@ typedef struct {
 
 bool initStartScreen(StartScreen** start_screen);
 
-void setStartScreenTextures(const StartScreen* start_screen, SDL_Renderer* renderer);
+bool setStartScreenTextures(const StartScreen* start_screen, SDL_Renderer* renderer);
 
 void destroyStartScreen(StartScreen** start_screen);
 

@@ -40,7 +40,7 @@ typedef struct {
 
 bool initSettingsScreen(SettingsScreen** settings_screen, const UserData* user_data, ScreenChange prev_screen);
 
-void setSettingsScreenTextures(const SettingsScreen* settings_screen, SDL_Renderer* renderer);
+bool setSettingsScreenTextures(const SettingsScreen* settings_screen, SDL_Renderer* renderer);
 
 void resetSettingsScreen(SettingsScreen* settings_screen, const UserData* user_data);
 

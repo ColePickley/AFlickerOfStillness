@@ -13,14 +13,15 @@ static void setPlayerVelocity(Player* player);
  *----------------------------------------------------------------------------------------------------------------------
  */
 
-void initKey(Key** key, const int entity_id, const int chunk) {
+bool initKey(Key** key, const int entity_id, const int chunk) {
     *key = malloc(sizeof(Key));
     if (*key == NULL) {
         perror("Failed to allocate key.\n");
-        return;
+        return false;
     }
     (*key)->entity_id = entity_id;
     (*key)->chunk = chunk;
+    return true;
 }
 
 void destroyKey(Key** key) {
@@ -29,11 +30,11 @@ void destroyKey(Key** key) {
     *key = NULL;
 }
 
-void initPlayer(Player** player) {
+bool initPlayer(Player** player) {
     *player = malloc(sizeof(Player));
     if (*player == NULL) {
         perror("Failed to allocate player.\n");
-        return;
+        return false;
     }
     (*player)->w_pressed = false;
     (*player)->a_pressed = false;
@@ -62,6 +63,7 @@ void initPlayer(Player** player) {
     }
     (*player)->primary_weapon = NULL;
     (*player)->secondary_weapon = NULL;
+    return true;
 }
 
 void destroyPlayer(Player** player) {
@@ -149,6 +151,7 @@ Entity* playerRangedAttack(const Player* player, Entity* const (*entities)[MAX_N
 
 void playerMeleeAttack(const Player* player, Entity* const (*entities)[MAX_NUM_ENTITIES], const int num_entities) {
     if (player->is_sprinting) return;
+    if (player->secondary_weapon == NULL) return;
     for (int i = 0; i < num_entities; i++) {
         if ((*entities)[i]->in_scope && (*entities)[i]->vect_mag <= player->secondary_weapon->range) {
             (*entities)[i]->health -= player->secondary_weapon->damage;

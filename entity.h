@@ -45,7 +45,7 @@ typedef struct {
     double x_direction, y_direction;
 }Entity;
 
-void initDefaultEntity(Entity** entity, int texture_id, double x, double y);
+bool initDefaultEntity(Entity** entity, int texture_id, double x, double y);
 
 void destroyEntity(Entity** entity);
 

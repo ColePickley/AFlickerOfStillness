@@ -53,11 +53,11 @@ typedef struct {
     Weapon* secondary_weapon;
 }Player;
 
-void initKey(Key** key, int entity_id, int chunk);
+bool initKey(Key** key, int entity_id, int chunk);
 
 void destroyKey(Key** key);
 
-void initPlayer(Player** player);
+bool initPlayer(Player** player);
 
 void destroyPlayer(Player** player);
 

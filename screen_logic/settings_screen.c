@@ -77,16 +77,25 @@ bool initSettingsScreen(SettingsScreen** settings_screen, const UserData* user_d
     return true;
 }
 
-void setSettingsScreenTextures(const SettingsScreen* settings_screen, SDL_Renderer* renderer) {
+bool setSettingsScreenTextures(const SettingsScreen* settings_screen, SDL_Renderer* renderer) {
     settings_screen->textures->left_background_texture =
         SDL_CreateTextureFromSurface(renderer, settings_screen->surfaces->left_background_surface);
     SDL_DestroySurface(settings_screen->surfaces->left_background_surface);
     settings_screen->surfaces->left_background_surface = NULL;
+    if (!settings_screen->textures->left_background_texture) {
+        SDL_Log("Failed to create texture: %s", SDL_GetError());
+        return false;
+    }
 
     settings_screen->textures->right_background_texture =
         SDL_CreateTextureFromSurface(renderer, settings_screen->surfaces->right_background_surface);
     SDL_DestroySurface(settings_screen->surfaces->right_background_surface);
     settings_screen->surfaces->right_background_surface = NULL;
+    if (!settings_screen->textures->right_background_texture) {
+        SDL_Log("Failed to create texture: %s", SDL_GetError());
+        return false;
+    }
+    return true;
 }
 
 void resetSettingsScreen(SettingsScreen* settings_screen, const UserData* user_data) {
@@ -250,12 +259,12 @@ ScreenChange settingsScreenMouseReleased(SettingsScreen* settings_screen, const 
     } else if (settings_screen->graphics_quality_button->is_selected) {
         float adjusted_x = mouse_pos.x - ((WINDOW_WIDTH - 800.0f) / 2.0f + 30.0f);
         adjusted_x = max(0.0f, min(730.0f, adjusted_x));
-        user_data->graphics_quality = (int) round((double) adjusted_x / 730.0 * 2.0);
+        user_data->graphics_quality = (uint8_t) round((double) adjusted_x / 730.0 * 2.0);
         resetSettingsScreen(settings_screen, user_data);
     } else if (settings_screen->sensitivity_button->is_selected) {
         float adjusted_x = mouse_pos.x - ((WINDOW_WIDTH - 800.0f) / 2.0f + 30.0f);
         adjusted_x = max(0.0f, min(730.0f, adjusted_x));
-        user_data->sensitivity = (int) (adjusted_x / 730.0f * 100.0f);
+        user_data->sensitivity = (uint8_t) (adjusted_x / 730.0f * 100.0f);
         resetSettingsScreen(settings_screen, user_data);
     } else if (buttonReleaseCheck(settings_screen->fullscreen_button, mouse_pos)) {
         user_data->fullscreen = !user_data->fullscreen;

@@ -68,12 +68,12 @@ bool initPlayerUIPainter(PlayerUIPainter** ui_painter, GameData* game_data) {
     return true;
 }
 
-void setPlayerUIPainterTextures(PlayerUIPainter* ui_painter, SDL_Renderer* renderer) {
+bool setPlayerUIPainterTextures(PlayerUIPainter* ui_painter, SDL_Renderer* renderer) {
     //ammo texture
     SDL_Texture* ammo_texture = SDL_CreateTextureFromSurface(renderer, ui_painter->ammo_surface);
     if (!ammo_texture) {
         SDL_Log("Failed to create texture: %s", SDL_GetError());
-        return;
+        return false;
     }
     SDL_SetTextureScaleMode(ammo_texture, SDL_SCALEMODE_NEAREST);
     SDL_SetTextureBlendMode(ammo_texture, SDL_BLENDMODE_BLEND);
@@ -82,7 +82,7 @@ void setPlayerUIPainterTextures(PlayerUIPainter* ui_painter, SDL_Renderer* rende
     SDL_Texture* mag_texture = SDL_CreateTextureFromSurface(renderer, ui_painter->mag_surface);
     if (!mag_texture) {
         SDL_Log("Failed to create texture: %s", SDL_GetError());
-        return;
+        return false;
     }
     SDL_SetTextureScaleMode(mag_texture, SDL_SCALEMODE_NEAREST);
     SDL_SetTextureBlendMode(mag_texture, SDL_BLENDMODE_BLEND);
@@ -92,12 +92,13 @@ void setPlayerUIPainterTextures(PlayerUIPainter* ui_painter, SDL_Renderer* rende
         SDL_Texture* texture = SDL_CreateTextureFromSurface(renderer, ui_painter->weapon_surfaces[i]);
         if (!texture) {
             SDL_Log("Failed to create texture: %s", SDL_GetError());
-            return;
+            return false;
         }
         SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
         SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
         ui_painter->weapon_textures[i] = texture;
     }
+    return true;
 }
 
 void destroyPlayerUIPainter(PlayerUIPainter** ui_painter) {
@@ -429,11 +430,14 @@ static bool setUISurfaces(PlayerUIPainter* ui_painter) {
         TEXTURE_RESOLUTION, SDL_SCALEMODE_LINEAR);
     if (!resized_ammo_surface) {
         SDL_Log("Failed to scale surface: %s", SDL_GetError());
+        SDL_DestroySurface(ammo_surface);
         return false;
     }
     SDL_Surface* formatted_ammo_surface = SDL_ConvertSurface(resized_ammo_surface, SDL_PIXELFORMAT_RGBA8888);
     if (!formatted_ammo_surface) {
         SDL_Log("Failed to format surface: %s", SDL_GetError());
+        SDL_DestroySurface(ammo_surface);
+        SDL_DestroySurface(resized_ammo_surface);
         return false;
     }
     // storing and destroying
@@ -454,11 +458,14 @@ static bool setUISurfaces(PlayerUIPainter* ui_painter) {
         TEXTURE_RESOLUTION, SDL_SCALEMODE_LINEAR);
     if (!resized_mag_surface) {
         SDL_Log("Failed to scale surface: %s", SDL_GetError());
+        SDL_DestroySurface(mag_surface);
         return false;
     }
     SDL_Surface* formatted_mag_surface = SDL_ConvertSurface(resized_mag_surface, SDL_PIXELFORMAT_RGBA8888);
     if (!formatted_mag_surface) {
         SDL_Log("Failed to format surface: %s", SDL_GetError());
+        SDL_DestroySurface(mag_surface);
+        SDL_DestroySurface(resized_mag_surface);
         return false;
     }
     // storing and destroying
@@ -489,9 +496,10 @@ static int setWeaponSurfaces(PlayerUIPainter* ui_painter) {
         char surface_index_str[3];
         snprintf(surface_index_str, sizeof(surface_index_str), "%.2s", files[i]);
         char* end_ptr;
-        const uint8_t surface_index = (int) strtol(surface_index_str, &end_ptr, 10);
-        if (surface_index < 0 || surface_index >= MAX_NUM_WEAPON_TEXTURES || end_ptr == surface_index_str) {
-            printf("Failed to retrieve valid weapon surface index.\n");
+        const long surface_index = strtol(surface_index_str, &end_ptr, 10);
+        if (end_ptr == surface_index_str || *end_ptr != '\0' || surface_index < 0 ||
+                surface_index >= min(num_files, MAX_NUM_WEAPON_TEXTURES)) {
+            printf("Invalid texture index.\n");
             SDL_free(files);
             return 0;
         }
@@ -509,12 +517,15 @@ static int setWeaponSurfaces(PlayerUIPainter* ui_painter) {
             SDL_SCALEMODE_LINEAR);
         if (!resized_surface) {
             SDL_Log("Failed to scale surface: %s", SDL_GetError());
+            SDL_DestroySurface(surface);
             SDL_free(files);
             return 0;
         }
         SDL_Surface* formatted_surface = SDL_ConvertSurface(resized_surface, SDL_PIXELFORMAT_RGBA8888);
         if (!formatted_surface) {
             SDL_Log("Failed to format surface: %s", SDL_GetError());
+            SDL_DestroySurface(surface);
+            SDL_DestroySurface(resized_surface);
             SDL_free(files);
             return 0;
         }

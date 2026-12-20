@@ -60,6 +60,7 @@ bool initScreenData(ScreenData** screen_data, SDL_Renderer* renderer, const User
     }
     setStartScreenTextures((*screen_data)->start_screen, renderer);
     if (!initSavesScreen(&(*screen_data)->saves_screen)) {
+        destroySavesScreen(&(*screen_data)->saves_screen);
         destroyStartScreen(&(*screen_data)->start_screen);
         free(*screen_data);
         *screen_data = NULL;
@@ -173,6 +174,9 @@ void paintScreen(const ScreenChange screen_change, const bool is_recursive, Scre
                 screen_data->prev_screen = screen_data->current_screen;
                 screen_data->current_screen = screen_data->next_screen;
                 screen_data->next_screen = NO_CHANGE;
+            }
+            if (screen_data->prev_screen == SAVES_SCREEN && screen_data->current_screen == GAME_SCREEN) {
+                screen_data->is_loading_game = false;
             }
             free(screen_data->active_async_task);
             screen_data->active_async_task = NULL;

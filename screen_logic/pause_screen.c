@@ -39,13 +39,18 @@ bool initPauseScreen(PauseScreen** pause_screen) {
     return true;
 }
 
-void setPauseScreenTextures(const PauseScreen* pause_screen, SDL_Renderer* renderer) {
+bool setPauseScreenTextures(const PauseScreen* pause_screen, SDL_Renderer* renderer) {
     for (int i = 0; i < 24; i++) {
         pause_screen->textures->background_textures[i] =
             SDL_CreateTextureFromSurface(renderer, pause_screen->surfaces->background_surfaces[i]);
         SDL_DestroySurface(pause_screen->surfaces->background_surfaces[i]);
         pause_screen->surfaces->background_surfaces[i] = NULL;
+        if (!pause_screen->textures->background_textures[i]) {
+            SDL_Log("Failed to create texture: %s", SDL_GetError());
+            return false;
+        }
     }
+    return true;
 }
 
 void destroyPauseScreen(PauseScreen** pause_screen) {
@@ -218,8 +223,8 @@ ScreenChange pauseScreenMouseReleased(const PauseScreen* pause_screen, const SDL
         if (!initGameData(game_data)) return NO_CHANGE;
         (*game_data)->save_index = save_index;
         (*game_data)->level_index = level_index;
-        readMap(*game_data);
-        loadSave(*game_data);
+        if (!readMap(*game_data)) return NO_CHANGE;
+        if (!loadSave(*game_data)) return NO_CHANGE;
     }
     if (buttonReleaseCheck(pause_screen->restart_level_button, mouse_pos)) {
         screen_change = GAME_SCREEN;
@@ -229,9 +234,9 @@ ScreenChange pauseScreenMouseReleased(const PauseScreen* pause_screen, const SDL
         if (!initGameData(game_data)) return NO_CHANGE;
         (*game_data)->save_index = save_index;
         (*game_data)->level_index = level_index;
-        readMap(*game_data);
+        if (!readMap(*game_data)) return NO_CHANGE;
         writeSave(*game_data);
-        loadSave(*game_data);
+        if (!loadSave(*game_data)) return NO_CHANGE;
     }
     if (buttonReleaseCheck(pause_screen->settings_button, mouse_pos)) {
         screen_change = SETTINGS_SCREEN;

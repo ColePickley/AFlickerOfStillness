@@ -43,32 +43,17 @@ FetchContent_MakeAvailable(sdl3_image)
 # Find and Collect Source Files
 #-----------------------------------------------------------------------------------------------------------------------
 
-file(GLOB SOURCE_FILES_ROOT
-    "${CMAKE_CURRENT_SOURCE_DIR}/*.c"
-    "${CMAKE_CURRENT_SOURCE_DIR}/*.h"
-)
-file(GLOB_RECURSE SOURCE_FILES_SCREEN_LOGIC
-    "${CMAKE_CURRENT_SOURCE_DIR}/screen_logic/*.c"
-    "${CMAKE_CURRENT_SOURCE_DIR}/screen_logic/*.h"
-)
-file(GLOB_RECURSE SOURCE_FILES_FILE_HANDLING
-    "${CMAKE_CURRENT_SOURCE_DIR}/file_handling/*.c"
-    "${CMAKE_CURRENT_SOURCE_DIR}/file_handling/*.h"
-)
+file(GLOB SOURCE_FILES_ROOT CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*.c")
+file(GLOB_RECURSE SOURCE_FILES_SCREEN_LOGIC CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/screen_logic/*.c")
+file(GLOB_RECURSE SOURCE_FILES_FILE_HANDLING CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/file_handling/*.c")
 
-set(SOURCE_FILES ${SOURCE_FILES_ROOT} ${SOURCE_FILES_SCREEN_LOGIC} ${SOURCE_FILES_FILE_HANDLING}
-        game_updates.c
-        game_updates.h)
+set(SOURCE_FILES ${SOURCE_FILES_ROOT} ${SOURCE_FILES_SCREEN_LOGIC} ${SOURCE_FILES_FILE_HANDLING})
 
 #-----------------------------------------------------------------------------------------------------------------------
 # Define Project Executable
 #-----------------------------------------------------------------------------------------------------------------------
 
-if(WIN32)
-    add_executable(${PROJECT_NAME} ${SOURCE_FILES})
-else()
-    add_executable(${PROJECT_NAME} ${SOURCE_FILES})
-endif()
+add_executable(${PROJECT_NAME} ${SOURCE_FILES})
 
 #-----------------------------------------------------------------------------------------------------------------------
 # Link SDL3 Source Targets

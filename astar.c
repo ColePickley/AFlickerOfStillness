@@ -178,7 +178,7 @@ static void findEntityPath(Entity* entity, const GameData* game_data, const Play
             return;
         }
     }
-    initEntityPath(&entity->path, end_node);
+    if (!initEntityPath(&entity->path, end_node)) entity->path = NULL;
     for (int i = 0; i < num_closed_nodes; i++) destroyNode(&closed_nodes[i]);
     destroyMinHeap(&open_nodes);
 }
@@ -264,11 +264,11 @@ static bool addNode(Node* parent, const Node* end_node, MinHeap* heap, Node* con
     new_node->parent_node = parent;
     // check currently open nodes
     for (int i = 0; i < heap->size; i++) {
-        Node* node = heap->nodes[i];
+        const Node* node = heap->nodes[i];
         if (node->pos.x == new_node->pos.x && node->pos.y == new_node->pos.y) {
-            if (node->f_cost < new_node->f_cost) {
-                removeNode(heap, i);
-                destroyNode(&node);
+            if (new_node->g_cost < node->g_cost) {
+                Node* removed_node = removeNode(heap, i);
+                destroyNode(&removed_node);
             } else {
                 destroyNode(&new_node);
                 return false;

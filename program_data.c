@@ -89,6 +89,10 @@ void destroyUserData(UserData** user_data) {
 }
 
 bool addEntity(GameData* game_data, Entity* entity) {
+    if (game_data == NULL || entity == NULL) {
+        printf("Error adding entity: Entity is NULL.\n");
+        return false;
+    }
     if (game_data->num_entities >= MAX_NUM_ENTITIES) {
         printf("Error adding entity: Entity array is full.\n");
         return false;
@@ -112,10 +116,14 @@ void removeEntity(GameData* game_data, const int entity_index) {
 }
 
 void resetEntityClocks(const GameData* game_data) {
+    const uint64_t now = SDL_GetTicks();
     for (int i = 0; i < game_data->num_entities; i++) {
-        game_data->entities[i]->last_melee_attack_time = SDL_GetTicks();
-        game_data->entities[i]->last_move_time = SDL_GetTicks();
-        game_data->entities[i]->last_path_time = SDL_GetTicks();
+        Entity* entity = game_data->entities[i];
+        entity->last_melee_attack_time = now;
+        entity->last_ranged_attack_time = now;
+        entity->last_move_time = now;
+        entity->last_path_time = now;
+        entity->last_force_move_time = now;
     }
 }
 
@@ -145,8 +153,11 @@ bool collectWeapon(GameData* game_data, const int entity_index) {
     if (!game_data->player->pickup_enabled) return false;
     const Entity* pickup_entity = game_data->entities[entity_index];
     Weapon* new_weapon;
-    initWeapon(&new_weapon, pickup_entity->weapon_index, pickup_entity->texture_id,
-        pickup_entity->mag_count, pickup_entity->ammo_count);
+    if (!initWeapon(&new_weapon, pickup_entity->weapon_index, pickup_entity->texture_id,
+            pickup_entity->mag_count, pickup_entity->ammo_count)) {
+        printf("Failed to collect weapon entity: Weapon initialization failed.\n");
+        return false;
+    }
     Weapon* old_weapon;
     if (isPrimaryWeapon(new_weapon)) {
         old_weapon = game_data->player->primary_weapon;
@@ -157,7 +168,11 @@ bool collectWeapon(GameData* game_data, const int entity_index) {
     }
     if (old_weapon != NULL) {
         Entity* new_entity;
-        initDefaultEntity(&new_entity, old_weapon->entity_id, pickup_entity->x, pickup_entity->y);
+        if (!initDefaultEntity(&new_entity, old_weapon->entity_id, pickup_entity->x, pickup_entity->y)) {
+            printf("Failed to collect weapon entity: Dropped Entity initialization failed.\n");
+            destroyWeapon(&new_weapon);
+            return false;
+        }
         new_entity->mag_count = old_weapon->mag_count;
         new_entity->ammo_count = old_weapon->ammo_count;
         if (!addEntity(game_data, new_entity)) destroyEntity(&new_entity);
@@ -179,18 +194,19 @@ bool collectHealth(GameData* game_data, const int entity_index) {
 }
 
 void collectKey(GameData* game_data, const int entity_index) {
+    if (game_data->player->num_keys >= MAX_NUM_KEYS) return;
     const Entity* pickup_entity = game_data->entities[entity_index];
-    if (game_data->player->num_keys < MAX_NUM_KEYS) {
-        const int entity_id = pickup_entity->texture_id;
-        const int grid_y = (int) (pickup_entity->y / 64);
-        const int grid_x = (int) (pickup_entity->x / 64);
-        const int chunk = game_data->chunk_grid[grid_y][grid_x];
-        Key* new_key;
-        initKey(&new_key, entity_id, chunk);
-        game_data->player->keys[game_data->player->num_keys] = new_key;
-        game_data->player->num_keys++;
-        removeEntity(game_data, entity_index);
+    const int entity_id = pickup_entity->texture_id;
+    const int grid_y = (int) (pickup_entity->y / 64);
+    const int grid_x = (int) (pickup_entity->x / 64);
+    const int chunk = game_data->chunk_grid[grid_y][grid_x];
+    Key* new_key;
+    if (!initKey(&new_key, entity_id, chunk)) {
+        return;
     }
+    game_data->player->keys[game_data->player->num_keys] = new_key;
+    game_data->player->num_keys++;
+    removeEntity(game_data, entity_index);
 }
 
 /*

@@ -8,7 +8,7 @@
 #include "astar.h"
 #include "functions.h"
 
-static void setEntityData(Entity* entity);
+static bool setEntityData(Entity* entity);
 
 /*
  *----------------------------------------------------------------------------------------------------------------------
@@ -16,11 +16,11 @@ static void setEntityData(Entity* entity);
  *----------------------------------------------------------------------------------------------------------------------
  */
 
-void initDefaultEntity(Entity** entity, const int texture_id, const double x, const double y) {
+bool initDefaultEntity(Entity** entity, const int texture_id, const double x, const double y) {
     *entity = malloc(sizeof(Entity));
     if (*entity == NULL) {
         printf("Failed to allocate entity.\n");
-        return;
+        return false;
     }
     // universal data
     (*entity)->x = x;
@@ -37,7 +37,12 @@ void initDefaultEntity(Entity** entity, const int texture_id, const double x, co
     (*entity)->last_ranged_attack_time = 0;
     (*entity)->last_force_move_time = 0;
     // type-specific data
-    setEntityData(*entity);
+    if (!setEntityData(*entity)) {
+        printf("Failed to set entity data.\n");
+        free(*entity);
+        *entity = NULL;
+        return false;
+    }
     (*entity)->ammo_count = -1;
     (*entity)->mag_count = -1;
     (*entity)->in_range = false;
@@ -48,6 +53,7 @@ void initDefaultEntity(Entity** entity, const int texture_id, const double x, co
     (*entity)->path = NULL;
     (*entity)->x_direction = 0;
     (*entity)->y_direction = 0;
+    return true;
 }
 
 void destroyEntity(Entity** entity) {
@@ -103,8 +109,9 @@ void moveEnemy(Entity* entity, int (*map_grid)[MAX_MAP_SIZE][MAX_MAP_SIZE], Enti
         delta_x = entity->x_direction * speed * entity->speed;
         delta_y = entity->y_direction * speed * entity->speed;
     } else {
-        delta_x = entity->x_direction * hypot(speed, speed) * entity->speed;
-        delta_y = entity->y_direction * hypot(speed, speed) * entity->speed;
+        const double diagonal_speed = speed * entity->speed / sqrt(2.0);
+        delta_x = entity->x_direction * diagonal_speed * entity->speed;
+        delta_y = entity->y_direction * diagonal_speed * entity->speed;
     }
     // check if there is another enemy it's going to collide with
     if (!entity->force_move) {
@@ -116,8 +123,8 @@ void moveEnemy(Entity* entity, int (*map_grid)[MAX_MAP_SIZE][MAX_MAP_SIZE], Enti
             if (fabs(entities[i]->x - (entity->x + delta_x)) <= min_distance &&
                     fabs(entities[i]->y - (entity->y + delta_y)) <= min_distance) {
                 entities[i]->force_move = true;
+                entities[i]->last_force_move_time = SDL_GetTicks();
                 entity->last_move_time = SDL_GetTicks();
-                entity->last_force_move_time = SDL_GetTicks();
                 return;
             }
         }
@@ -173,11 +180,11 @@ int enemyMeleeAttack(Entity* entity) {
     return entity->melee_damage;
 }
 
-static void setEntityData(Entity* entity) {
+static bool setEntityData(Entity* entity) {
     FILE *file = fopen("game_data/entity_info/entity_info.csv", "r");
     if (file == NULL) {
         perror("Error opening file");
-        return;
+        return false;
     }
     char line[500];
     bool entity_set = false;
@@ -191,12 +198,12 @@ static void setEntityData(Entity* entity) {
             if (endptr == token) {
                 printf("Failed to convert token to int\n");
                 fclose(file);
-                return;
+                return false;
             }
             if ((token_as_long == LONG_MAX || token_as_long == LONG_MIN) && errno == ERANGE) {
                 printf("Failed to convert token to int\n");
                 fclose(file);
-                return;
+                return false;
             }
             const int token_as_int = (int) token_as_long;
             if (token_num == 0 && entity->texture_id != token_as_int) {
@@ -260,4 +267,5 @@ static void setEntityData(Entity* entity) {
         }
     }
     fclose(file);
+    return true;
 }

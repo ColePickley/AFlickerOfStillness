@@ -34,11 +34,11 @@ static void setPlayer(GameData* game_data, char line[500], int* file_section);
  *----------------------------------------------------------------------------------------------------------------------
  */
 
-void readMap(GameData* game_data) {
+bool readMap(GameData* game_data) {
     const char* base_path = SDL_GetBasePath();
     if (!base_path) {
         SDL_Log("Could not determine base path: %s", SDL_GetError());
-        return;
+        return false;
     }
     char target_dir[512] = {'\0'};
     SDL_snprintf(target_dir, sizeof(target_dir), "%sgame_data/levels/", base_path);
@@ -47,14 +47,14 @@ void readMap(GameData* game_data) {
     char** files = SDL_GlobDirectory(target_dir, NULL, SDL_GLOB_CASEINSENSITIVE, &num_files);
     if (files == NULL) {
         SDL_Log("Failed to list directory: %s", SDL_GetError());
-        return;
+        return false;
     }
     char full_path[512] = {'\0'};
     snprintf(full_path, sizeof(full_path), "%s%s", target_dir, files[game_data->level_index]);
     FILE *file = fopen(full_path, "r");
     if (file == NULL) {
         perror("Error opening map file");
-        return;
+        return false;
     }
 
     char line[500] = {'\0'};
@@ -90,6 +90,7 @@ void readMap(GameData* game_data) {
         line_num += 1;
     }
     fclose(file);
+    return true;
 }
 
 static void setMapGrid(GameData* game_data, char line[500], const int line_num, int* file_section) {

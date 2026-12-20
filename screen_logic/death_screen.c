@@ -28,7 +28,20 @@ bool initDeathScreen(DeathScreen** death_screen) {
     }
     (*death_screen)->background_surface = SDL_CreateSurface(WINDOW_WIDTH, WINDOW_HEIGHT,
         SDL_PIXELFORMAT_RGBA8888);
+    if ((*death_screen)->background_surface == NULL) {
+        printf("Failed to allocate background surface\n");
+        free(*death_screen);
+        *death_screen = NULL;
+        return false;
+    }
     (*death_screen)->background_renderer = SDL_CreateSoftwareRenderer((*death_screen)->background_surface);
+    if ((*death_screen)->background_renderer == NULL) {
+        printf("Failed to create background renderer\n");
+        SDL_DestroySurface((*death_screen)->background_surface);
+        free(*death_screen);
+        *death_screen = NULL;
+        return false;
+    }
     SDL_SetRenderDrawBlendMode((*death_screen)->background_renderer, SDL_BLENDMODE_BLEND);
     (*death_screen)->last_points_1[0] = (SDL_FPoint) {.x = 0.0f, .y = 0.0f};
     (*death_screen)->last_points_1[1] = (SDL_FPoint) {.x = WINDOW_WIDTH, .y = 0.0f};
@@ -244,8 +257,8 @@ ScreenChange deathScreenMouseReleased(const DeathScreen* death_screen, const SDL
         if (!initGameData(game_data)) return NO_CHANGE;
         (*game_data)->save_index = save_index;
         (*game_data)->level_index = level_index;
-        readMap(*game_data);
-        loadSave(*game_data);
+        if (!readMap(*game_data)) return NO_CHANGE;
+        if (!loadSave(*game_data)) return NO_CHANGE;
     }
     if (buttonReleaseCheck(death_screen->restart_level_button, mouse_pos)) {
         screen_change = GAME_SCREEN;
@@ -256,9 +269,9 @@ ScreenChange deathScreenMouseReleased(const DeathScreen* death_screen, const SDL
         if (!initGameData(game_data)) return NO_CHANGE;
         (*game_data)->save_index = save_index;
         (*game_data)->level_index = level_index;
-        readMap(*game_data);
+        if (!readMap(*game_data)) return NO_CHANGE;
         writeSave(*game_data);
-        loadSave(*game_data);
+        if (!loadSave(*game_data)) return NO_CHANGE;
     }
     if (buttonReleaseCheck(death_screen->settings_button, mouse_pos)) {
         screen_change = SETTINGS_SCREEN;
