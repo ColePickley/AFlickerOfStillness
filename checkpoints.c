@@ -1,17 +1,20 @@
 #include "checkpoints.h"
 
+#include <string.h>
 #include <stdio.h>
-#include "constants.h"
 #include <stdlib.h>
+#include "constants.h"
 #include "painting_logic/painter.h"
 
 bool initPageLabel(Label** label, const SDL_FRect rect, const char* text, const int alignment,
         const SDL_Color color) {
     const LabelStyleData style_data = {.border_thickness = 2, .bevel_radius = 5, .border_color = color};
     LabelTextData text_data;
-    setLabelTextData(&text_data, text, FONT_PIXELOID, DIALOGUE_FONT_SIZE,
-        DIALOGUE_LINE_SPACING, 2, 5,ALIGN_CENTER,
-        alignment, color);
+    if (!setLabelTextData(&text_data, text, FONT_PIXELOID, DIALOGUE_FONT_SIZE,
+            DIALOGUE_LINE_SPACING, 2, 5,ALIGN_CENTER,
+            alignment, color)) {
+        return false;
+    }
     const SDL_Color fill_color = {.r = 0, .g = 0, .b = 0, .a = 100};
     if (!initLabel(label, rect, fill_color, style_data, text_data)) {
         return false;
@@ -21,6 +24,7 @@ bool initPageLabel(Label** label, const SDL_FRect rect, const char* text, const 
 
 bool initCheckpointPage(CheckpointPage** checkpoint_page, Label* page_labels[10], CheckpointPage* prev_page,
         CheckpointPage* next_page) {
+    if (checkpoint_page == NULL) return false;
     *checkpoint_page = malloc(sizeof(CheckpointPage));
     if (*checkpoint_page == NULL) {
         printf("Failed to allocate CheckpointPage.\n");
@@ -47,6 +51,9 @@ void destroyCheckpointPage(CheckpointPage** checkpoint_page) {
 }
 
 bool initCheckpoint(Checkpoint** checkpoint, const int x, const int y, CheckpointPage* start_page) {
+    if (checkpoint == NULL || start_page == NULL) {
+        return false;
+    }
     *checkpoint = malloc(sizeof(Checkpoint));
     if (*checkpoint == NULL) {
         printf("Failed to allocate Checkpoint.\n");
@@ -113,7 +120,7 @@ bool enqueueCheckpoint(CheckpointQueue* queue, Checkpoint* checkpoint) {
         printf("Failed to enqueue Checkpoint: Checkpoint is NULL \n");
         return false;
     }
-    if (queue->num_checkpoints == MAX_NUM_CHECKPOINTS) {
+    if (queue->num_checkpoints >= MAX_NUM_CHECKPOINTS) {
         printf("Failed to enqueue Checkpoint. CheckpointQueue is full.\n");
         return false;
     }
@@ -167,5 +174,6 @@ Checkpoint* peekCheckpoint(const CheckpointQueue* queue) {
 }
 
 bool isEmptyCheckpointQueue(const CheckpointQueue* queue) {
+    if (queue == NULL) return true;
     return queue->front == NULL;
 }

@@ -52,7 +52,8 @@ ScreenChange paintPauseScreen(PauseScreen* pause_screen, SDL_Renderer* renderer,
 
 void pauseScreenMousePressed(const PauseScreen* pause_screen, SDL_FPoint mouse_pos);
 
-ScreenChange pauseScreenMouseReleased(const PauseScreen* pause_screen, SDL_FPoint mouse_pos, GameData** game_data);
+ScreenChange pauseScreenMouseReleased(const PauseScreen* pause_screen, SDL_FPoint mouse_pos, GameData** game_data,
+    bool* program_running);
 
 void pauseScreenMouseDragged(const PauseScreen* pause_screen, SDL_FPoint mouse_pos);
 

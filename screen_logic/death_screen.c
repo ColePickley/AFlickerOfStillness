@@ -280,7 +280,7 @@ void deathScreenMousePressed(const DeathScreen* death_screen, const SDL_FPoint m
 }
 
 ScreenChange deathScreenMouseReleased(const DeathScreen* death_screen, const SDL_FPoint mouse_pos,
-        GameData** game_data) {
+        GameData** game_data, bool* program_running) {
     ScreenChange screen_change = NO_CHANGE;
     if (buttonReleaseCheck(death_screen->last_checkpoint_button, mouse_pos)) {
         screen_change = GAME_SCREEN;
@@ -288,11 +288,20 @@ ScreenChange deathScreenMouseReleased(const DeathScreen* death_screen, const SDL
         const uint8_t save_index = (*game_data)->save_index;
         const uint8_t level_index = (*game_data)->level_index;
         destroyGameData(game_data);
-        if (!initGameData(game_data)) return NO_CHANGE;
+        if (!initGameData(game_data)) {
+            *program_running = false;
+            return NO_CHANGE;
+        }
         (*game_data)->save_index = save_index;
         (*game_data)->level_index = level_index;
-        if (!readMap(*game_data)) return NO_CHANGE;
-        if (!loadSave(*game_data)) return NO_CHANGE;
+        if (!readMap(*game_data)) {
+            *program_running = false;
+            return NO_CHANGE;
+        }
+        if (!loadSave(*game_data)) {
+            *program_running = false;
+            return NO_CHANGE;
+        }
     }
     if (buttonReleaseCheck(death_screen->restart_level_button, mouse_pos)) {
         screen_change = GAME_SCREEN;
@@ -300,12 +309,21 @@ ScreenChange deathScreenMouseReleased(const DeathScreen* death_screen, const SDL
         const uint8_t save_index = (*game_data)->save_index;
         const uint8_t level_index = (*game_data)->level_index;
         destroyGameData(game_data);
-        if (!initGameData(game_data)) return NO_CHANGE;
+        if (!initGameData(game_data)) {
+            *program_running = false;
+            return NO_CHANGE;
+        }
         (*game_data)->save_index = save_index;
         (*game_data)->level_index = level_index;
-        if (!readMap(*game_data)) return NO_CHANGE;
+        if (!readMap(*game_data)) {
+            *program_running = false;
+            return NO_CHANGE;
+        }
         writeSave(*game_data);
-        if (!loadSave(*game_data)) return NO_CHANGE;
+        if (!loadSave(*game_data)) {
+            *program_running = false;
+            return NO_CHANGE;
+        }
     }
     if (buttonReleaseCheck(death_screen->settings_button, mouse_pos)) {
         screen_change = SETTINGS_SCREEN;
@@ -314,7 +332,10 @@ ScreenChange deathScreenMouseReleased(const DeathScreen* death_screen, const SDL
         screen_change = START_SCREEN;
         SDL_SetRenderDrawBlendMode(death_screen->background_renderer, SDL_BLENDMODE_NONE);
         destroyGameData(game_data);
-        initGameData(game_data);
+        if (!initGameData(game_data)) {
+            *program_running = false;
+            return NO_CHANGE;
+        }
     }
     return screen_change;
 }

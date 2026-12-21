@@ -4,11 +4,11 @@
 #include "../functions.h"
 #include "painter.h"
 
-float g_animation_state = 0.0f;
-uint64_t g_last_paint_time = -1;
+static float g_animation_state = 0.0f;
+static uint64_t g_last_paint_time = 0;
 
 void paintLoadingOverlay(SDL_Renderer *renderer) {
-    if (g_last_paint_time == -1) {
+    if (g_last_paint_time == 0) {
         g_last_paint_time = SDL_GetTicks();
     }
     const uint64_t time_elapsed = SDL_GetTicks() - g_last_paint_time;
@@ -48,7 +48,7 @@ void paintLoadingOverlay(SDL_Renderer *renderer) {
     const int color2 = max(0, min(255, (int) (radius2 / 100.0f * 255.0f)));
     paintCircle(renderer, &circle2, (SDL_Color) {.r = color2, .g = color2, .b = color2, .a = 255});
 
-    char* text;
+    const char* text;
     if (g_animation_state <= 66.67f) {
         text = "Loading.";
     } else if (g_animation_state <= 133.33f) {
@@ -69,5 +69,5 @@ void paintLoadingOverlay(SDL_Renderer *renderer) {
 
 void resetLoadingOverlay(void) {
     g_animation_state = 0.0f;
-    g_last_paint_time = -1;
+    g_last_paint_time = 0;
 }

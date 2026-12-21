@@ -2,14 +2,9 @@
 #define AFLICKEROFSTILLNESS_CHECKPOINT_PAINTER_H
 #include "../program_data.h"
 
-extern Label* page_label;
-extern Button* back_button;
-extern Button* next_button;
-extern Button* done_button;
+bool initCheckpointPainter(void);
 
-bool initCheckpointPainter();
-
-void destroyCheckpointPainter();
+void destroyCheckpointPainter(void);
 
 void paintCheckpoint(SDL_Renderer* renderer, const Checkpoint* checkpoint);
 
@@ -19,7 +14,7 @@ void paintCheckpoint(SDL_Renderer* renderer, const Checkpoint* checkpoint);
  *----------------------------------------------------------------------------------------------------------------------
  */
 
-void checkpointMousePressed(SDL_FPoint mouse_pos);
+void checkpointMousePressed(SDL_FPoint mouse_pos, const Checkpoint* checkpoint);
 
 void checkpointMouseReleased(SDL_FPoint mouse_pos, Checkpoint* checkpoint, const GameData* game_data, SDL_Window* window);
 

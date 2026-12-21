@@ -57,7 +57,7 @@ Installation:
         ```
     - C Compiler:
         ```bash
-        sudo apt install mingw-w6
+        sudo apt install mingw-w64
         ```
     - Ninja:
         ```bash

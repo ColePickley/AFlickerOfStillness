@@ -38,7 +38,8 @@ void doExitAnimation(DeathScreen* death_screen);
 
 void deathScreenMousePressed(const DeathScreen* death_screen, SDL_FPoint mouse_pos);
 
-ScreenChange deathScreenMouseReleased(const DeathScreen* death_screen, SDL_FPoint mouse_pos, GameData** game_data);
+ScreenChange deathScreenMouseReleased(const DeathScreen* death_screen, SDL_FPoint mouse_pos, GameData** game_data,
+    bool* program_running);
 
 void deathScreenMouseDragged(const DeathScreen* death_screen, SDL_FPoint mouse_pos);
 

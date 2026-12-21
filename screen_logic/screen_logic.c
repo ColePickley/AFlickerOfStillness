@@ -297,13 +297,13 @@ void mouseReleased(ScreenData* screen_data, const SDL_FPoint pt, SDL_Renderer* r
             screen_change = gameScreenMouseReleased(screen_data->game_screen, pt, *game_data, window);
             break;
         case PAUSE_SCREEN:
-            screen_change = pauseScreenMouseReleased(screen_data->pause_screen, pt, game_data);
+            screen_change = pauseScreenMouseReleased(screen_data->pause_screen, pt, game_data, program_running);
             break;
         case SETTINGS_SCREEN:
             screen_change = settingsScreenMouseReleased(screen_data->settings_screen, pt, user_data, window);
             break;
         case DEATH_SCREEN:
-            screen_change = deathScreenMouseReleased(screen_data->death_screen, pt, game_data);
+            screen_change = deathScreenMouseReleased(screen_data->death_screen, pt, game_data, program_running);
             break;
         default:
             break;

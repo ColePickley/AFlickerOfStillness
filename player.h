@@ -37,6 +37,7 @@ typedef struct {
     bool pickup_enabled;
     bool checkpoint_active;
     bool force_checkpoint_inactive;
+    bool block_next_attack;
     uint8_t num_keys;
     uint64_t last_update_time;
     uint64_t last_sprint_time;
@@ -66,9 +67,9 @@ void movePlayer(Player* player, int (*map_grid)[MAX_MAP_SIZE][MAX_MAP_SIZE]);
 void rotatePlayer(Player* player, int sensitivity, double mouse_delta_x);
 
 // returns the entity that needs to be added to game_data if the weapon fires a projectile
-Entity* playerRangedAttack(const Player* player, Entity* const (*entities)[MAX_NUM_ENTITIES], int num_entities);
+Entity* playerRangedAttack(Player* player, Entity* const (*entities)[MAX_NUM_ENTITIES], int num_entities);
 
-void playerMeleeAttack(const Player* player, Entity* const (*entities)[MAX_NUM_ENTITIES], int num_entities);
+void playerMeleeAttack(Player* player, Entity* const (*entities)[MAX_NUM_ENTITIES], int num_entities);
 
 void playerReload(const Player* player);
 

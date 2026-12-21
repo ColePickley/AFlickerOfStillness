@@ -135,11 +135,11 @@ void moveEnemy(Entity* entity, int (*map_grid)[MAX_MAP_SIZE][MAX_MAP_SIZE], Enti
 
     // check for wall collisions and move entity
     SDL_FPoint entity_position = (SDL_FPoint) {.x = (float) entity->x, .y = (float) entity->y};
-    if (!isXCollision(entity_position, map_grid, delta_x, 28)) {
+    if (!isXCollision(entity_position, map_grid, delta_x, 28, NULL)) {
         entity->x += delta_x;
         entity_position.x = (float) entity->x;
     }
-    if (!isYCollision(entity_position, map_grid, delta_y, 28)) {
+    if (!isYCollision(entity_position, map_grid, delta_y, 28, NULL)) {
         entity->y += delta_y;
     }
     if (force_move_time_elapsed > 500) {
@@ -161,14 +161,15 @@ void moveProjectile(Entity* entity, int (*map_grid)[MAX_MAP_SIZE][MAX_MAP_SIZE],
     }
     const double delta_x = entity->x_direction * speed * entity->speed;
     const double delta_y = entity->y_direction * speed * entity->speed;
-    if (!isXCollision((SDL_FPoint) {.x = (float) entity->x, .y = (float) entity->y}, map_grid, delta_x, 5)) {
+    const SDL_FPoint entity_position = {.x = (float) entity->x, .y = (float) entity->y};
+    if (!isXCollision(entity_position, map_grid, delta_x, 5, NULL)) {
         entity->x += delta_x;
     } else {
         *destroy_projectile = true;
         entity->last_move_time = SDL_GetTicks();
         return;
     }
-    if (!isYCollision((SDL_FPoint) {.x = (float) entity->x, .y = (float) entity->y}, map_grid, delta_y, 5)) {
+    if (!isYCollision(entity_position, map_grid, delta_y, 5, NULL)) {
         entity->y += delta_y;
     } else {
         *destroy_projectile = true;

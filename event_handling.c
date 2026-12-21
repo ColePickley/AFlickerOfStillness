@@ -68,6 +68,7 @@ static void mouseButtonDown(SDL_Renderer* renderer, EventData* event_data, SDL_E
 
 static void mouseButtonUp(SDL_Renderer* renderer, EventData* event_data, SDL_Event event, ScreenData* screen_data,
         UserData* user_data, GameData** game_data, bool* program_running, SDL_Window* window) {
+    if (!event_data->mouse_down) return;
     SDL_ConvertEventToRenderCoordinates(renderer, &event);
     const SDL_FPoint pt = { .x = event.button.x, .y = event.button.y };
     const bool mouse_in_bounds = pt.x >= 0 && pt.y >= 0 && pt.x <= WINDOW_WIDTH && pt.y <= WINDOW_HEIGHT;
@@ -118,6 +119,7 @@ static void keyUp(SDL_Renderer* renderer, const EventData* event_data, const SDL
 }
 
 static void windowFocusLost(EventData* event_data, Player* player) {
+    if (event_data == NULL || player == NULL) return;
     event_data->mouse_down = false;
     player->is_sprinting = false;
     player->attacking = false;

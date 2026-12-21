@@ -142,7 +142,7 @@ static bool setWeaponInfo(Weapon* weapon) {
                     weapon->attack_cool_down = token_as_int;
                     break;
                 case 10:
-                    weapon->relead_speed = token_as_int;
+                    weapon->reload_speed = token_as_int;
                     break;
                 default:
                     break;

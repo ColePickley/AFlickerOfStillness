@@ -136,6 +136,7 @@ bool setGameScreenTextures(GameScreen* game_screen, SDL_Renderer* renderer) {
         SDL_Texture* texture = SDL_CreateTextureFromSurface(renderer, game_screen->map_surfaces[i]);
         if (!texture) {
             SDL_Log("Failed to create texture: %s", SDL_GetError());
+            SDL_DestroySurface(game_screen->sky_surface);
             for (int j = 0; j < i; j++) SDL_DestroyTexture(game_screen->map_textures[j]);
             return false;
         }
@@ -147,6 +148,7 @@ bool setGameScreenTextures(GameScreen* game_screen, SDL_Renderer* renderer) {
         SDL_Texture* texture = SDL_CreateTextureFromSurface(renderer, game_screen->entity_surfaces[i]);
         if (!texture) {
             SDL_Log("Failed to create texture: %s", SDL_GetError());
+            SDL_DestroySurface(game_screen->sky_surface);
             for (int j = 0; j < game_screen->num_map_textures; j++) SDL_DestroyTexture(game_screen->map_textures[j]);
             for (int j = 0; j < i; j++) SDL_DestroyTexture(game_screen->entity_textures[j]);
             return false;
@@ -158,6 +160,7 @@ bool setGameScreenTextures(GameScreen* game_screen, SDL_Renderer* renderer) {
     SDL_Texture* texture = SDL_CreateTextureFromSurface(renderer, game_screen->sky_surface);
     if (!texture) {
         SDL_Log("Failed to create texture: %s", SDL_GetError());
+        SDL_DestroySurface(game_screen->sky_surface);
         for (int j = 0; j < game_screen->num_map_textures; j++) SDL_DestroyTexture(game_screen->map_textures[j]);
         for (int j = 0; j < game_screen->num_entity_textures; j++) SDL_DestroyTexture(game_screen->entity_textures[j]);
         return false;
@@ -452,7 +455,7 @@ static void drawEntities(const GameScreen* game_screen, SDL_Renderer* renderer, 
 
 void gameScreenMousePressed(GameScreen* game_screen, const SDL_FPoint mouse_pos, const GameData* game_data) {
     if (game_data->player->checkpoint_active) {
-        checkpointMousePressed(mouse_pos);
+        checkpointMousePressed(mouse_pos, game_data->current_checkpoint);
         return;
     }
     if (!game_data->player->primary_selected) return;

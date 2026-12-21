@@ -51,6 +51,7 @@ bool initPlayer(Player** player) {
     (*player)->pickup_enabled = true;
     (*player)->checkpoint_active = false;
     (*player)->force_checkpoint_inactive = false;
+    (*player)->block_next_attack = false;
     (*player)->num_keys = 0;
     (*player)->last_update_time = 0;
     (*player)->last_sprint_time = 0;
@@ -99,10 +100,11 @@ void movePlayer(Player* player, int (*map_grid)[MAX_MAP_SIZE][MAX_MAP_SIZE]) {
     }
     const double delta_x = player->x_velocity * speed;
     const double delta_y = player->y_velocity * speed;
-    if (!isXCollision((SDL_FPoint) {.x = (float) player->x, .y = (float) player->y}, map_grid, delta_x, 10)) {
+    const SDL_FPoint player_position = {.x = (float) player->x, .y = (float) player->y};
+    if (!isXCollision(player_position, map_grid, delta_x, 10, player)) {
         player->x += delta_x;
     }
-    if (!isYCollision((SDL_FPoint) {.x = (float) player->x, .y = (float) player->y}, map_grid, delta_y, 10)) {
+    if (!isYCollision(player_position, map_grid, delta_y, 10, player)) {
         player->y += delta_y;
     }
     if (((int) player->y / 64 != grid_y || (int) player->x / 64 != grid_x) && !player->pickup_enabled) {
@@ -121,8 +123,12 @@ void rotatePlayer(Player* player, const int sensitivity, double mouse_delta_x) {
     }
 }
 
-Entity* playerRangedAttack(const Player* player, Entity* const (*entities)[MAX_NUM_ENTITIES], const int num_entities) {
+Entity* playerRangedAttack(Player* player, Entity* const (*entities)[MAX_NUM_ENTITIES], const int num_entities) {
     if (player->is_sprinting) return NULL;
+    if (player->block_next_attack) {
+        player->block_next_attack = false;
+        return NULL;
+    }
     if ((SDL_GetTicks() - player->primary_weapon->last_attack_time) / 40 < player->primary_weapon->attack_cool_down) {
         return NULL;
     }
@@ -155,9 +161,13 @@ Entity* playerRangedAttack(const Player* player, Entity* const (*entities)[MAX_N
     return NULL;
 }
 
-void playerMeleeAttack(const Player* player, Entity* const (*entities)[MAX_NUM_ENTITIES], const int num_entities) {
+void playerMeleeAttack(Player* player, Entity* const (*entities)[MAX_NUM_ENTITIES], const int num_entities) {
     if (player->is_sprinting) return;
     if (player->secondary_weapon == NULL) return;
+    if (player->block_next_attack) {
+        player->block_next_attack = false;
+        return;
+    }
     for (int i = 0; i < num_entities; i++) {
         if ((*entities)[i]->in_scope && (*entities)[i]->vect_mag <= player->secondary_weapon->range) {
             (*entities)[i]->health -= player->secondary_weapon->damage;

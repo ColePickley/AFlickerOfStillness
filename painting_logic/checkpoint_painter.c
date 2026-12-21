@@ -5,12 +5,12 @@
 #include "../constants.h"
 #include "button.h"
 
-Label* page_label = NULL;
-Button* back_button = NULL;
-Button* next_button = NULL;
-Button* done_button = NULL;
+static Label* page_label = NULL;
+static Button* back_button = NULL;
+static Button* next_button = NULL;
+static Button* done_button = NULL;
 
-bool initCheckpointPainter() {
+bool initCheckpointPainter(void) {
     const SDL_FRect page_rect = {
         .x = CHECKPOINT_PAGE_X,
         .y = CHECKPOINT_PAGE_Y,
@@ -124,7 +124,7 @@ bool initCheckpointPainter() {
     return true;
 }
 
-void destroyCheckpointPainter() {
+void destroyCheckpointPainter(void) {
     destroyLabel(&page_label);
     destroyButton(&back_button);
     destroyButton(&next_button);
@@ -158,10 +158,13 @@ void paintCheckpoint(SDL_Renderer* renderer, const Checkpoint* checkpoint) {
  *----------------------------------------------------------------------------------------------------------------------
  */
 
-void checkpointMousePressed(const SDL_FPoint mouse_pos) {
+void checkpointMousePressed(const SDL_FPoint mouse_pos, const Checkpoint* checkpoint) {
     if (buttonPressCheck(back_button, mouse_pos)) return;
-    buttonPressCheck(next_button, mouse_pos);
-    buttonPressCheck(done_button, mouse_pos);
+    if (checkpoint->current_page->next_page != NULL) {
+        buttonPressCheck(next_button, mouse_pos);
+    } else {
+        buttonPressCheck(done_button, mouse_pos);
+    }
 }
 
 void checkpointMouseReleased(const SDL_FPoint mouse_pos, Checkpoint* checkpoint, const GameData* game_data,
@@ -172,6 +175,7 @@ void checkpointMouseReleased(const SDL_FPoint mouse_pos, Checkpoint* checkpoint,
     if (buttonReleaseCheck(next_button, mouse_pos) && checkpoint->current_page->next_page != NULL) {
         checkpoint->current_page = checkpoint->current_page->next_page;
         turnOffButton(done_button);
+        game_data->player->block_next_attack = true;
     } else if (buttonReleaseCheck(done_button, mouse_pos) && checkpoint->current_page->next_page == NULL) {
         game_data->player->checkpoint_active = false;
         game_data->player->force_checkpoint_inactive = true;

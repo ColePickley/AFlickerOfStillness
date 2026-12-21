@@ -51,10 +51,25 @@ int main(void) {
         SDL_Quit();
         return 1;
     }
-    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
-    SDL_SetRenderLogicalPresentation(renderer, WINDOW_WIDTH, WINDOW_HEIGHT,
-        SDL_LOGICAL_PRESENTATION_LETTERBOX);
-    SDL_SetWindowFullscreen(window, user_data->fullscreen);
+    if (!SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND)) {
+        SDL_Log("SDL_SetRenderDrawBlendMode failed! Error: %s", SDL_GetError());
+        destroyUserData(&user_data);
+        SDL_Quit();
+        return 1;
+    }
+    if (!SDL_SetRenderLogicalPresentation(renderer, WINDOW_WIDTH, WINDOW_HEIGHT,
+            SDL_LOGICAL_PRESENTATION_LETTERBOX)) {
+        SDL_Log("SDL_SetRenderLogicalPresentation failed! Error: %s", SDL_GetError());
+        destroyUserData(&user_data);
+        SDL_Quit();
+        return 1;
+    }
+    if (!SDL_SetWindowFullscreen(window, user_data->fullscreen)) {
+        SDL_Log("SDL_SetWindowFullscreen failed! Error: %s", SDL_GetError());
+        destroyUserData(&user_data);
+        SDL_Quit();
+        return 1;
+    }
 
     /*
      * Initialize painter
