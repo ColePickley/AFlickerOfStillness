@@ -21,8 +21,18 @@ static void updateEntities(GameData* game_data);
  */
 
 ScreenChange updateGame(GameData* game_data, SDL_Window* window) {
-    updatePlayer(game_data);
     checkpointCheck(game_data, window);
+    if (game_data->player->checkpoint_active) {
+        game_data->player->w_pressed = false;
+        game_data->player->a_pressed = false;
+        game_data->player->s_pressed = false;
+        game_data->player->d_pressed = false;
+        game_data->player->is_sprinting = false;
+        game_data->player->x_velocity = 0.0;
+        game_data->player->y_velocity = 0.0;
+        return NO_CHANGE;
+    }
+    updatePlayer(game_data);
     collisionCheck(game_data);
     //Check if player has died
     ScreenChange screen_change = NO_CHANGE;
@@ -37,14 +47,6 @@ ScreenChange updateGame(GameData* game_data, SDL_Window* window) {
 static void updatePlayer(GameData* game_data) {
     if (game_data->player->last_update_time == 0) {
         game_data->player->last_update_time = SDL_GetTicks();
-    }
-
-    if (game_data->player->checkpoint_active) {
-        game_data->player->x_velocity = 0.0;
-        game_data->player->y_velocity = 0.0;
-        game_data->player->is_sprinting = false;
-        game_data->player->last_update_time = SDL_GetTicks();
-        return;
     }
 
     movePlayer(game_data->player, &game_data->map_grid);
@@ -91,12 +93,16 @@ static void checkpointCheck(GameData* game_data, SDL_Window* window) {
                 }
             }
         } else if (game_data->current_checkpoint != NULL) {
-            game_data->player->checkpoint_active = true;
+            if (!game_data->player->checkpoint_active) {
+                game_data->current_checkpoint->activation_time = SDL_GetTicks();
+                game_data->player->checkpoint_active = true;
+            }
             new_checkpoint = false;
             if (!SDL_SetWindowRelativeMouseMode(window, false)) {
                 SDL_Log("Could not enable relative mouse mode: %s", SDL_GetError());
             }
         }
+
         if (new_checkpoint) {
             if (game_data->num_hit_checkpoints >= MAX_NUM_CHECKPOINTS) {
                 SDL_Log("Maximum checkpoint history reached.");
@@ -104,7 +110,6 @@ static void checkpointCheck(GameData* game_data, SDL_Window* window) {
             }
             game_data->num_hit_checkpoints++;
             writeSave(game_data);
-            game_data->player->checkpoint_active = true;
             if (game_data->last_checkpoint != NULL) {
                 destroyCheckpoint(&game_data->last_checkpoint);
             }
@@ -120,6 +125,10 @@ static void checkpointCheck(GameData* game_data, SDL_Window* window) {
                 .x = game_data->current_checkpoint->x,
                 .y = game_data->current_checkpoint->y
             };
+            if (!game_data->player->checkpoint_active) {
+                game_data->current_checkpoint->activation_time = SDL_GetTicks();
+                game_data->player->checkpoint_active = true;
+            }
             if (!SDL_SetWindowRelativeMouseMode(window, false)) {
                 SDL_Log("Could not enable relative mouse mode: %s", SDL_GetError());
             }

@@ -54,6 +54,7 @@ bool initCheckpoint(Checkpoint** checkpoint, const int x, const int y, Checkpoin
     }
     (*checkpoint)->x = x;
     (*checkpoint)->y = y;
+    (*checkpoint)->activation_time = 0;
     (*checkpoint)->current_page = start_page;
     (*checkpoint)->start_page = start_page;
     return true;

@@ -130,7 +130,7 @@ int main(void) {
         if (frame_count >= 15) {
             end_time = SDL_GetPerformanceCounter();
             time_elapsed = (double) (end_time - start_time) / (double) SDL_GetPerformanceFrequency();
-            printf("\rFPS: %.2f", 1.0 / time_elapsed);
+            // printf("\rFPS: %.2f", 1.0 / time_elapsed);
             fflush(stdout);
             frame_count = 0;
         }

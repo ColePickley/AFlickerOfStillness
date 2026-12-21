@@ -24,6 +24,7 @@ struct CheckpointPage {
 typedef struct {
     int x;
     int y;
+    uint64_t activation_time;
     CheckpointPage* current_page;
     CheckpointPage* start_page;
 }Checkpoint;

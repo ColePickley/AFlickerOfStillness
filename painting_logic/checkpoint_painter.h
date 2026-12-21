@@ -1,7 +1,6 @@
 #ifndef AFLICKEROFSTILLNESS_CHECKPOINT_PAINTER_H
 #define AFLICKEROFSTILLNESS_CHECKPOINT_PAINTER_H
-#include "../checkpoints.h"
-#include "../player.h"
+#include "../program_data.h"
 
 extern Label* page_label;
 extern Button* back_button;
@@ -22,7 +21,7 @@ void paintCheckpoint(SDL_Renderer* renderer, const Checkpoint* checkpoint);
 
 void checkpointMousePressed(SDL_FPoint mouse_pos);
 
-void checkpointMouseReleased(SDL_FPoint mouse_pos, Checkpoint* checkpoint, Player* player, SDL_Window* window);
+void checkpointMouseReleased(SDL_FPoint mouse_pos, Checkpoint* checkpoint, const GameData* game_data, SDL_Window* window);
 
 void checkpointMouseDragged(SDL_FPoint mouse_pos);
 

@@ -464,7 +464,7 @@ void gameScreenMousePressed(GameScreen* game_screen, const SDL_FPoint mouse_pos,
 ScreenChange gameScreenMouseReleased(GameScreen* game_screen, const SDL_FPoint mouse_pos, const GameData* game_data,
         SDL_Window* window) {
     if (game_data->player->checkpoint_active) {
-        checkpointMouseReleased(mouse_pos, game_data->current_checkpoint, game_data->player, window);
+        checkpointMouseReleased(mouse_pos, game_data->current_checkpoint, game_data, window);
         return NO_CHANGE;
     }
     game_data->player->attacking = false;

@@ -164,7 +164,8 @@ void checkpointMousePressed(const SDL_FPoint mouse_pos) {
     buttonPressCheck(done_button, mouse_pos);
 }
 
-void checkpointMouseReleased(const SDL_FPoint mouse_pos, Checkpoint* checkpoint, Player* player, SDL_Window* window) {
+void checkpointMouseReleased(const SDL_FPoint mouse_pos, Checkpoint* checkpoint, const GameData* game_data,
+        SDL_Window* window) {
     if (buttonReleaseCheck(back_button, mouse_pos) && checkpoint->current_page->prev_page != NULL) {
         checkpoint->current_page = checkpoint->current_page->prev_page;
     }
@@ -172,8 +173,22 @@ void checkpointMouseReleased(const SDL_FPoint mouse_pos, Checkpoint* checkpoint,
         checkpoint->current_page = checkpoint->current_page->next_page;
         turnOffButton(done_button);
     } else if (buttonReleaseCheck(done_button, mouse_pos) && checkpoint->current_page->next_page == NULL) {
-        player->checkpoint_active = false;
-        player->force_checkpoint_inactive = true;
+        game_data->player->checkpoint_active = false;
+        game_data->player->force_checkpoint_inactive = true;
+
+        const uint64_t now = SDL_GetTicks();
+        const uint64_t checkpoint_time = game_data->current_checkpoint->activation_time;
+        game_data->player->last_sprint_time = now - (checkpoint_time - game_data->player->last_sprint_time);
+        game_data->player->last_update_time = now;
+        for (int i = 0; i < game_data->num_entities; i++) {
+            Entity* entity = game_data->entities[i];
+            entity->last_melee_attack_time = now - (checkpoint_time - entity->last_melee_attack_time);
+            entity->last_ranged_attack_time = now - (checkpoint_time - entity->last_ranged_attack_time);
+            entity->last_move_time = now - (checkpoint_time - entity->last_move_time);
+            entity->last_path_time = now - (checkpoint_time - entity->last_path_time);
+            entity->last_force_move_time = now - (checkpoint_time - entity->last_force_move_time);
+        }
+
         if (!SDL_SetWindowRelativeMouseMode(window, true)) {
             SDL_Log("Could not enable relative mouse mode: %s", SDL_GetError());
         }
