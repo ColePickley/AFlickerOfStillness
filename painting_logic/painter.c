@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/errno.h>
 
 uint8_t* g_font_buffer_klarissa;
 stbtt_fontinfo g_font_klarissa;

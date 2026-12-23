@@ -6,6 +6,7 @@
 #include <string.h>
 #include <SDL3/SDL_timer.h>
 #include <math.h>
+#include <sys/errno.h>
 
 #include "astar.h"
 #include "functions.h"

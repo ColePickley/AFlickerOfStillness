@@ -1,6 +1,8 @@
 #include "checkpoint_painter.h"
 
 #include <stdio.h>
+#include <stdlib.h>
+
 #include "../constants.h"
 #include "button.h"
 
