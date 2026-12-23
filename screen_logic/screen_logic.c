@@ -185,6 +185,8 @@ void changeScreen(ScreenData* screen_data, const ScreenChange screen_change, SDL
     ThreadLoadingData* args = malloc(sizeof(ThreadLoadingData));
     if (args == NULL) {
         printf("Failed to allocate thread loading data.\n");
+        screen_data->is_loading_game = false;
+        screen_data->next_screen = NO_CHANGE;
         return;
     }
     args->screen_data = screen_data;
@@ -587,7 +589,15 @@ static void asyncTransitionCheck(ScreenData* screen_data, const ScreenChange scr
         } else if (screen_data->current_screen == SETTINGS_SCREEN) {
             screen_data->do_settings_exit_animation = true;
         } else {
-            if (!loadScreenTextures(screen_data, renderer, window, game_data)) *program_running = false;
+            if (!loadScreenTextures(screen_data, renderer, window, game_data)) {
+                SDL_Log("Asynchronous screen texture initialization failed.");
+                free(screen_data->active_async_task);
+                screen_data->active_async_task = NULL;
+                screen_data->bg_thread = NULL;
+                screen_data->is_loading_in_background = false;
+                *program_running = false;
+                return;
+            }
             screen_data->prev_screen = screen_data->current_screen;
             screen_data->current_screen = screen_data->next_screen;
             screen_data->next_screen = NO_CHANGE;

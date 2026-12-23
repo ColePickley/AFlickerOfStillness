@@ -19,6 +19,7 @@ static void setPlayerVelocity(Player* player);
  */
 
 bool initKey(Key** key, const int entity_id, const int chunk) {
+    if (key == NULL) return false;
     *key = malloc(sizeof(Key));
     if (*key == NULL) {
         perror("Failed to allocate key.\n");
@@ -36,6 +37,7 @@ void destroyKey(Key** key) {
 }
 
 bool initPlayer(Player** player) {
+    if (player == NULL) return false;
     *player = malloc(sizeof(Player));
     if (*player == NULL) {
         perror("Failed to allocate player.\n");
@@ -48,6 +50,7 @@ bool initPlayer(Player** player) {
     (*player)->is_sprinting = false;
     (*player)->primary_selected = true;
     (*player)->attacking = false;
+    (*player)->reloading = false;
     (*player)->pickup_enabled = true;
     (*player)->checkpoint_active = false;
     (*player)->force_checkpoint_inactive = false;
@@ -100,9 +103,10 @@ void movePlayer(Player* player, int (*map_grid)[MAX_MAP_SIZE][MAX_MAP_SIZE]) {
     }
     const double delta_x = player->x_velocity * speed;
     const double delta_y = player->y_velocity * speed;
-    const SDL_FPoint player_position = {.x = (float) player->x, .y = (float) player->y};
+    SDL_FPoint player_position = {.x = (float) player->x, .y = (float) player->y};
     if (!isXCollision(player_position, map_grid, delta_x, 10, player)) {
         player->x += delta_x;
+        player_position.x = (float) player->x;
     }
     if (!isYCollision(player_position, map_grid, delta_y, 10, player)) {
         player->y += delta_y;
@@ -124,62 +128,92 @@ void rotatePlayer(Player* player, const int sensitivity, double mouse_delta_x) {
 }
 
 Entity* playerRangedAttack(Player* player, Entity* const (*entities)[MAX_NUM_ENTITIES], const int num_entities) {
-    if (player->is_sprinting) return NULL;
+    if (player == NULL || player->primary_weapon == NULL || entities == NULL || num_entities < 0 ||
+            num_entities > MAX_NUM_ENTITIES) {
+        return NULL;
+    }
     if (player->block_next_attack) {
         player->block_next_attack = false;
         return NULL;
     }
-    if ((SDL_GetTicks() - player->primary_weapon->last_attack_time) / 40 < player->primary_weapon->attack_cool_down) {
+    Weapon* weapon = player->primary_weapon;
+    if ((SDL_GetTicks() - weapon->last_attack_time) / 40 < weapon->attack_cool_down) {
         return NULL;
     }
-    if (player->primary_weapon->ammo_count == 0) {
+    if (weapon->ammo_count == 0 || player->is_sprinting || player->reloading) {
         return NULL;
     }
-    if (player->primary_weapon->type == WEAPON_PROJECTILE) {
+
+    if (weapon->type == WEAPON_PROJECTILE) {
         const double rotation = player->rotation;
         const double x = player->x + sin(toRadians(rotation)) * 20;
         const double y = player->y + cos(toRadians(rotation)) * 20;
         Entity* entity;
-        if (!initDefaultEntity(&entity, player->primary_weapon->projectile_index, x, y)) {
+        if (!initDefaultEntity(&entity, weapon->projectile_index, x, y)) {
             return NULL;
         }
         entity->is_friendly = true;
         entity->x_direction = sin(toRadians(rotation));
         entity->y_direction = cos(toRadians(rotation));
-        player->primary_weapon->last_attack_time = SDL_GetTicks();
-        player->primary_weapon->ammo_count--;
+        weapon->last_attack_time = SDL_GetTicks();
+        weapon->ammo_count--;
         return entity;
     }
-    player->primary_weapon->ammo_count--;
+    weapon->ammo_count--;
     for (int i = num_entities - 1; i >= 0; i--) {
-        if ((*entities)[i]->in_scope && (*entities)[i]->vect_mag <= player->primary_weapon->range) {
-            (*entities)[i]->health -= player->primary_weapon->damage;
+        if ((*entities)[i]->in_scope && (*entities)[i]->vect_mag <= weapon->range) {
+            (*entities)[i]->health -= weapon->damage;
             break;
         }
     }
-    player->primary_weapon->last_attack_time = SDL_GetTicks();
+    weapon->last_attack_time = SDL_GetTicks();
     return NULL;
 }
 
 void playerMeleeAttack(Player* player, Entity* const (*entities)[MAX_NUM_ENTITIES], const int num_entities) {
-    if (player->is_sprinting) return;
-    if (player->secondary_weapon == NULL) return;
+    if (player == NULL || player->secondary_weapon == NULL || entities == NULL || num_entities < 0 ||
+            num_entities > MAX_NUM_ENTITIES) {
+        return;
+    }
     if (player->block_next_attack) {
         player->block_next_attack = false;
         return;
     }
+    Weapon* weapon = player->secondary_weapon;
+    if (player->is_sprinting || player->reloading ||
+            (SDL_GetTicks() - weapon->last_attack_time) / 40 < weapon->attack_cool_down) {
+        return;
+    }
+
     for (int i = 0; i < num_entities; i++) {
-        if ((*entities)[i]->in_scope && (*entities)[i]->vect_mag <= player->secondary_weapon->range) {
-            (*entities)[i]->health -= player->secondary_weapon->damage;
+        if ((*entities)[i]->in_scope && (*entities)[i]->vect_mag <= weapon->range) {
+            (*entities)[i]->health -= weapon->damage;
         }
     }
+    weapon->last_attack_time = SDL_GetTicks();
 }
 
-void playerReload(const Player* player) {
+void playerReload(Player* player) {
     if (player->primary_weapon == NULL || !player->primary_selected || player->primary_weapon->mag_count == 0 ||
-        player->primary_weapon->ammo_count == player->primary_weapon->max_ammo_count) return;
-    player->primary_weapon->ammo_count = player->primary_weapon->max_ammo_count;
+        player->primary_weapon->ammo_count == player->primary_weapon->max_ammo_count || player->reloading) {
+        return;
+    }
+
+    player->reloading = true;
+    player->primary_weapon->last_reload_time = SDL_GetTicks();
     player->primary_weapon->mag_count--;
+}
+
+void playerReloadCheck(Player* player) {
+    if (player->primary_weapon == NULL || !player->primary_selected || !player->reloading) {
+        return;
+    }
+    if ((SDL_GetTicks() - player->primary_weapon->last_reload_time) / 40 < player->primary_weapon->reload_speed) {
+        return;
+    }
+
+    player->primary_weapon->ammo_count = player->primary_weapon->max_ammo_count;
+    player->reloading = false;
 }
 
 static void setPlayerVelocity(Player* player) {

@@ -15,7 +15,7 @@ static void setTextureLocations(GameData* game_data, char line[500], int* file_s
 static void setCheckpoint(const GameData* game_data, char line[500], int* file_section);
 
 static void setCheckpointPage(int* page_num, int* dialogue_num, int* alignment, int token_num, int token_as_int,
-    char* token, char** text, SDL_Color* color, Label* (*page_dialogue)[10], CheckpointPage** start_page,
+    char* token, char** text, SDL_Color* color, Label* (*page_labels)[10], CheckpointPage** start_page,
     CheckpointPage** current_page);
 
 static int getAlignment(const char* alignment);
@@ -182,9 +182,9 @@ static void setCheckpoint(const GameData* game_data, char line[500], int* file_s
     int num_pages = 0;
     CheckpointPage* start_page = NULL;
     CheckpointPage* current_page = NULL;
-    Label* page_dialogue[10];
+    Label* page_labels[10];
     for (int i = 0; i < 10; i++) {
-        page_dialogue[i] = NULL;
+        page_labels[i] = NULL;
     }
 
     int page_num = -1;
@@ -207,7 +207,7 @@ static void setCheckpoint(const GameData* game_data, char line[500], int* file_s
                 break;
             default:
                 setCheckpointPage(&page_num, &dialogue_num, &alignment, token_num, token_as_int, token, &text, &color,
-                    &page_dialogue, &start_page, &current_page);
+                    &page_labels, &start_page, &current_page);
                 break;
         }
         token = strtok(NULL, ",");
@@ -215,11 +215,11 @@ static void setCheckpoint(const GameData* game_data, char line[500], int* file_s
     }
     if (num_pages > 1) {
         CheckpointPage* final_page;
-        initCheckpointPage(&final_page, page_dialogue, current_page, NULL);
+        initCheckpointPage(&final_page, page_labels, current_page, NULL);
         current_page->next_page = final_page;
     } else {
         CheckpointPage* page;
-        initCheckpointPage(&page, page_dialogue, NULL, NULL);
+        initCheckpointPage(&page, page_labels, NULL, NULL);
         start_page = page;
     }
 
@@ -228,7 +228,7 @@ static void setCheckpoint(const GameData* game_data, char line[500], int* file_s
 }
 
 static void setCheckpointPage(int* page_num, int* dialogue_num, int* alignment, const int token_num,
-        const int token_as_int, char* token, char** text, SDL_Color* color, Label* (*page_dialogue)[10],
+        const int token_as_int, char* token, char** text, SDL_Color* color, Label* (*page_labels)[10],
         CheckpointPage** start_page, CheckpointPage** current_page) {
     const int adjusted_token_num = token_num - 3;
     switch (adjusted_token_num % 6) {
@@ -236,17 +236,17 @@ static void setCheckpointPage(int* page_num, int* dialogue_num, int* alignment, 
             if (*page_num != token_as_int && *page_num != -1) {
                 CheckpointPage* new_page;
                 if (*page_num == 0) {
-                    initCheckpointPage(&new_page, *page_dialogue, NULL, NULL);
+                    initCheckpointPage(&new_page, *page_labels, NULL, NULL);
                     *current_page = new_page;
                     *start_page = new_page;
                 } else {
-                    initCheckpointPage(&new_page, *page_dialogue, *current_page, NULL);
+                    initCheckpointPage(&new_page, *page_labels, *current_page, NULL);
                     (*current_page)->next_page = new_page;
                     *current_page = new_page;
                 }
                 *current_page = new_page;
                 for (int i = 0; i < *dialogue_num; i++) {
-                    (*page_dialogue)[i] = NULL;
+                    (*page_labels)[i] = NULL;
                 }
                 *dialogue_num = 0;
             }
@@ -266,10 +266,10 @@ static void setCheckpointPage(int* page_num, int* dialogue_num, int* alignment, 
             break;
         case 5:
             color->b = token_as_int;
-            const SDL_FRect dialogue_rect = getPageLabelRect(*page_dialogue, *dialogue_num, *text, *alignment);
+            const SDL_FRect dialogue_rect = getPageLabelRect(*page_labels, *dialogue_num, *text, *alignment);
             Label* box;
             initPageLabel(&box, dialogue_rect, *text, *alignment, *color);
-            (*page_dialogue)[*dialogue_num] = box;
+            (*page_labels)[*dialogue_num] = box;
             *dialogue_num += 1;
             break;
         default:

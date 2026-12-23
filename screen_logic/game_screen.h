@@ -3,6 +3,7 @@
 #include <SDL3/SDL_render.h>
 
 #include "../painting_logic/player_ui_painter.h"
+#include "../painting_logic/checkpoint_painter.h"
 #include "../program_data.h"
 #include "../constants.h"
 
@@ -24,6 +25,7 @@ typedef struct {
     SDL_Surface* sky_surface;
     SDL_Texture* sky_texture;
     PlayerUIPainter* ui_painter;
+    CheckpointPainter* checkpoint_painter;
 }GameScreen;
 
 bool initGameScreen(GameScreen** game_screen, GameData* game_data);
@@ -47,14 +49,14 @@ ScreenChange paintGameScreen(GameScreen* game_screen, SDL_Renderer* renderer, Ga
  *----------------------------------------------------------------------------------------------------------------------
  */
 
-void gameScreenMousePressed(GameScreen* game_screen, SDL_FPoint mouse_pos, const GameData* game_data);
+void gameScreenMousePressed(const GameScreen* game_screen, SDL_FPoint mouse_pos, const GameData* game_data);
 
 ScreenChange gameScreenMouseReleased(GameScreen* game_screen, SDL_FPoint mouse_pos, const GameData* game_data,
     SDL_Window* window);
 
 void gameScreenMouseClicked(GameScreen* game_screen, SDL_FPoint mouse_pos, GameData* game_data);
 
-void gameScreenMouseDragged(GameScreen* game_screen, SDL_FPoint mouse_pos, const GameData* game_data,
+void gameScreenMouseDragged(const GameScreen* game_screen, SDL_FPoint mouse_pos, const GameData* game_data,
     const UserData* user_data);
 
 void gameScreenMouseMoved(GameScreen* game_screen, SDL_FPoint mouse_pos, const GameData* game_data,

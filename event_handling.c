@@ -99,6 +99,7 @@ static void mouseMotion(SDL_Renderer* renderer, const EventData* event_data, SDL
 
 static void keyDown(EventData* event_data, const SDL_Event event, const ScreenData* screen_data,
         const GameData* game_data) {
+    if (event.key.repeat) return;
     event_data->current_keycode = event.key.key;
     event_data->key_press_time = SDL_GetPerformanceCounter();
     keyPressed(screen_data, event.key.key, game_data);

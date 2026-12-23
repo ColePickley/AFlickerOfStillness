@@ -44,8 +44,8 @@ typedef struct {
 
 bool initPageLabel(Label** label, SDL_FRect rect, const char* text, int alignment, SDL_Color color);
 
-bool initCheckpointPage(CheckpointPage** checkpoint_page, Label* page_labels[10], CheckpointPage* prev_page,
-    CheckpointPage* next_page);
+bool initCheckpointPage(CheckpointPage** checkpoint_page, Label* page_labels[MAX_NUM_PAGE_LABELS],
+    CheckpointPage* prev_page, CheckpointPage* next_page);
 
 void destroyCheckpointPage(CheckpointPage** checkpoint_page);
 

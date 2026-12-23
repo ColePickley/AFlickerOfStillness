@@ -42,8 +42,6 @@ bool initSettingsScreen(SettingsScreen** settings_screen, const UserData* user_d
 
 bool setSettingsScreenTextures(const SettingsScreen* settings_screen, SDL_Renderer* renderer);
 
-void resetSettingsScreen(SettingsScreen* settings_screen, const UserData* user_data);
-
 void destroySettingsScreen(SettingsScreen** settings_screen);
 
 ScreenChange paintSettingsScreen(SettingsScreen* settings_screen, SDL_Renderer* renderer, bool* do_exit_animation);
@@ -56,8 +54,8 @@ ScreenChange paintSettingsScreen(SettingsScreen* settings_screen, SDL_Renderer* 
 
 void settingsScreenMousePressed(const SettingsScreen* settings_screen, SDL_FPoint mouse_pos);
 
-ScreenChange settingsScreenMouseReleased(SettingsScreen* settings_screen, SDL_FPoint mouse_pos, UserData* user_data,
-    SDL_Window* window);
+ScreenChange settingsScreenMouseReleased(const SettingsScreen* settings_screen, SDL_FPoint mouse_pos,
+    UserData* user_data, SDL_Window* window);
 
 void settingsScreenMouseDragged(const SettingsScreen* settings_screen, SDL_FPoint mouse_pos, UserData* user_data);
 

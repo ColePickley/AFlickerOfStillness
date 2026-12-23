@@ -339,6 +339,7 @@ static bool setSavesScreenSurfaces(const SavesScreen* saves_screen) {
     if (!saves_screen->surfaces->left_panel_surface) {
         SDL_Log("Failed to load image: %s", SDL_GetError());
         SDL_DestroySurface(saves_screen->surfaces->background_surface);
+        saves_screen->surfaces->background_surface = NULL;
         return false;
     }
     // right panel
@@ -348,7 +349,9 @@ static bool setSavesScreenSurfaces(const SavesScreen* saves_screen) {
     if (!saves_screen->surfaces->right_panel_surface) {
         SDL_Log("Failed to load image: %s", SDL_GetError());
         SDL_DestroySurface(saves_screen->surfaces->background_surface);
+        saves_screen->surfaces->background_surface = NULL;
         SDL_DestroySurface(saves_screen->surfaces->left_panel_surface);
+        saves_screen->surfaces->left_panel_surface = NULL;
         return false;
     }
     // delete save
@@ -358,8 +361,11 @@ static bool setSavesScreenSurfaces(const SavesScreen* saves_screen) {
     if (!saves_screen->surfaces->delete_save_surface) {
         SDL_Log("Failed to load image: %s", SDL_GetError());
         SDL_DestroySurface(saves_screen->surfaces->background_surface);
+        saves_screen->surfaces->background_surface = NULL;
         SDL_DestroySurface(saves_screen->surfaces->left_panel_surface);
+        saves_screen->surfaces->left_panel_surface = NULL;
         SDL_DestroySurface(saves_screen->surfaces->right_panel_surface);
+        saves_screen->surfaces->right_panel_surface = NULL;
         return false;
     }
     return true;
@@ -417,8 +423,13 @@ static bool setSavesScreenLabels(SavesScreen* saves_screen) {
     const int vertical_text_alignment = ALIGN_CENTER;
     const int horizontal_text_alignment = ALIGN_CENTER;
     const SDL_Color text_color = {.r = 255, .g = 255, .b = 255, .a = 100};
-    setLabelTextData(&select_save_text_data, text, FONT_KLARISSA, font_size, line_spacing, vertical_text_margin,
-        horizontal_text_margin, vertical_text_alignment, horizontal_text_alignment, text_color);
+    if (!setLabelTextData(&select_save_text_data, text, FONT_KLARISSA, font_size, line_spacing,
+            vertical_text_margin, horizontal_text_margin, vertical_text_alignment, horizontal_text_alignment,
+            text_color)) {
+        destroyLabel(&saves_screen->left_panel_label);
+        destroyLabel(&saves_screen->right_panel_label);
+        return false;
+    }
     const SDL_FRect select_save_rect = (SDL_FRect) {
         .x = (WINDOW_WIDTH - 800.0f) / 2.0f,
         .y = (WINDOW_HEIGHT - 480.0f) / 2.0f - 150.0f,
@@ -496,8 +507,11 @@ static bool setSavesScreenButtons(SavesScreen* saves_screen) {
     const float back_button_height = 120.0f;
     LabelTextData back_button_text_data;
     const char* back_button_label_text = "Back";
-    setLabelTextData(&back_button_text_data, back_button_label_text, FONT_KLARISSA, font_size, line_spacing,
-        vertical_text_margin, horizontal_text_margin, vertical_text_alignment, horizontal_text_alignment, text_color);
+    if (!setLabelTextData(&back_button_text_data, back_button_label_text, FONT_KLARISSA, font_size, line_spacing,
+            vertical_text_margin, horizontal_text_margin, vertical_text_alignment, horizontal_text_alignment,
+            text_color)) {
+        return false;
+    }
     SDL_FRect back_button_rect = {
         .x = back_button_x,
         .y = back_button_y,
@@ -523,8 +537,12 @@ static bool setSavesScreenButtons(SavesScreen* saves_screen) {
     const float play_button_height = 120.0f;
     LabelTextData play_button_text_data;
     const char* play_button_label_text = "Play";
-    setLabelTextData(&play_button_text_data, play_button_label_text, FONT_KLARISSA, font_size, line_spacing,
-        vertical_text_margin, horizontal_text_margin, vertical_text_alignment, horizontal_text_alignment, text_color);
+    if (!setLabelTextData(&play_button_text_data, play_button_label_text, FONT_KLARISSA, font_size, line_spacing,
+            vertical_text_margin, horizontal_text_margin, vertical_text_alignment, horizontal_text_alignment,
+            text_color)) {
+        destroyButton(&saves_screen->back_button);
+        return false;
+    }
     SDL_FRect play_button_rect = {
         .x = play_button_x,
         .y = play_button_y,
@@ -563,9 +581,14 @@ static bool setSavesScreenButtons(SavesScreen* saves_screen) {
             horizontal_text_alignment = ALIGN_LEFT;
             horizontal_text_margin = 30.0f;
         }
-        setLabelTextData(&save_text_data, save_label_text, FONT_KLARISSA, font_size, line_spacing,
-            vertical_text_margin, horizontal_text_margin, vertical_text_alignment, horizontal_text_alignment,
-            text_color);
+        if (!setLabelTextData(&save_text_data, save_label_text, FONT_KLARISSA, font_size, line_spacing,
+                vertical_text_margin, horizontal_text_margin, vertical_text_alignment, horizontal_text_alignment,
+                text_color)) {
+            destroyButton(&saves_screen->back_button);
+            destroyButton(&saves_screen->play_button);
+            for (int j = 0; j < i; j++) destroyButton(&saves_screen->save_buttons[j]);
+            return false;
+        }
         Label* save_label = NULL;
         SDL_FRect save_label_rect = {.x = x, .y = y + (height + spacing) * (float) i, .w = width, .h = height};
         if (!initLabel(&save_label, save_label_rect, fill_color, style_data, save_text_data)) {

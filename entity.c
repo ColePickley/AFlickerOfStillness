@@ -19,6 +19,10 @@ static bool setEntityData(Entity* entity);
  */
 
 bool initDefaultEntity(Entity** entity, const int texture_id, const double x, const double y) {
+    if (texture_id < 0 || texture_id >= MAX_NUM_ENTITY_TEXTURES) {
+        printf("Invalid entity texture ID.\n");
+        return false;
+    }
     *entity = malloc(sizeof(Entity));
     if (*entity == NULL) {
         printf("Failed to allocate entity.\n");
@@ -71,6 +75,7 @@ void destroyEntity(Entity** entity) {
 }
 
 int getEntityType(const Entity* entity) {
+    if (entity == NULL) return -1;
     switch (entity->subtype_id) {
         case ENTITY_SUBTYPE_AESTHETIC:
             return ENTITY_TYPE_AESTHETIC;
@@ -95,17 +100,13 @@ void moveEnemy(Entity* entity, int (*map_grid)[MAX_MAP_SIZE][MAX_MAP_SIZE], Enti
     if (entity->last_move_time == 0) {
         entity->last_move_time = SDL_GetTicks();
     }
-    if (entity->x_direction == 0 && entity->y_direction == 0) {
-        entity->last_move_time = SDL_GetTicks();
-        return;
-    }
     if (entity->x_direction == 0.0 && entity->y_direction == 0.0) {
         entity->last_move_time = SDL_GetTicks();
         return;
     }
 
     const uint64_t time_elapsed = SDL_GetTicks() - entity->last_move_time;
-    const double speed = (double) time_elapsed / 300.0;
+    const double speed = (double) time_elapsed / 150.0;
     const uint64_t force_move_time_elapsed = SDL_GetTicks() - entity->last_force_move_time;
     double delta_x, delta_y;
     if (entity->x_direction == 0 || entity->y_direction == 0) {
@@ -154,16 +155,17 @@ void moveProjectile(Entity* entity, int (*map_grid)[MAX_MAP_SIZE][MAX_MAP_SIZE],
     }
     *destroy_projectile = false;
     const uint64_t time_elapsed = SDL_GetTicks() - entity->last_move_time;
-    const double speed = (double) time_elapsed / 300.0;
+    const double speed = (double) time_elapsed / 150.0;
     if (speed > 1) {
         entity->last_move_time = SDL_GetTicks();
         return;
     }
     const double delta_x = entity->x_direction * speed * entity->speed;
     const double delta_y = entity->y_direction * speed * entity->speed;
-    const SDL_FPoint entity_position = {.x = (float) entity->x, .y = (float) entity->y};
+    SDL_FPoint entity_position = {.x = (float) entity->x, .y = (float) entity->y};
     if (!isXCollision(entity_position, map_grid, delta_x, 5, NULL)) {
         entity->x += delta_x;
+        entity_position.x = (float) entity->x;
     } else {
         *destroy_projectile = true;
         entity->last_move_time = SDL_GetTicks();
@@ -199,6 +201,10 @@ static bool setEntityData(Entity* entity) {
         while (token != NULL) {
             char* endptr;
             const long token_as_long = strtol(token, &endptr, 10);
+            if (endptr == token || *endptr != '\0' || token_as_long < INT_MIN || token_as_long > INT_MAX) {
+                fclose(file);
+                return false;
+            }
             if (endptr == token) {
                 printf("Failed to convert token to int\n");
                 fclose(file);

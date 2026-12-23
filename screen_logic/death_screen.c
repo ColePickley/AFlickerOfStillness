@@ -21,6 +21,7 @@ static bool setDeathScreenButtons(DeathScreen* death_screen);
  */
 
 bool initDeathScreen(DeathScreen** death_screen, SDL_Renderer* renderer) {
+    if (death_screen == NULL) return false;
     *death_screen = malloc(sizeof(DeathScreen));
     if (*death_screen == NULL) {
         printf("Failed to allocate Death Screen\n");
@@ -89,7 +90,7 @@ bool initDeathScreen(DeathScreen** death_screen, SDL_Renderer* renderer) {
 }
 
 void destroyDeathScreen(DeathScreen** death_screen) {
-    if (*death_screen == NULL) return;
+    if (death_screen == NULL || *death_screen == NULL) return;
     SDL_DestroyRenderer((*death_screen)->background_renderer);
     SDL_DestroyTexture((*death_screen)->background_texture);
     SDL_DestroySurface((*death_screen)->background_surface);

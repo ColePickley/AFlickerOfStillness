@@ -63,8 +63,6 @@ bool initPlayerUIPainter(PlayerUIPainter** ui_painter, GameData* game_data) {
         destroyPlayerUIPainter(ui_painter);
         return false;
     }
-    (*ui_painter)->hotbar_weapon1_texture_index = 0;
-    (*ui_painter)->hotbar_weapon2_texture_index = 0;
     return true;
 }
 
@@ -83,6 +81,7 @@ bool setPlayerUIPainterTextures(PlayerUIPainter* ui_painter, SDL_Renderer* rende
     if (!mag_texture) {
         SDL_Log("Failed to create texture: %s", SDL_GetError());
         SDL_DestroyTexture(ammo_texture);
+        ammo_texture = NULL;
         return false;
     }
     SDL_SetTextureScaleMode(mag_texture, SDL_SCALEMODE_NEAREST);
@@ -95,7 +94,10 @@ bool setPlayerUIPainterTextures(PlayerUIPainter* ui_painter, SDL_Renderer* rende
             SDL_Log("Failed to create texture: %s", SDL_GetError());
             SDL_DestroyTexture(ammo_texture);
             SDL_DestroyTexture(mag_texture);
-            for (int j = 0; j < i; j++) SDL_DestroyTexture(ui_painter->weapon_textures[j]);
+            for (int j = 0; j < i; j++) {
+                SDL_DestroyTexture(ui_painter->weapon_textures[j]);
+                ui_painter->weapon_textures[j] = NULL;
+            }
             return false;
         }
         SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);

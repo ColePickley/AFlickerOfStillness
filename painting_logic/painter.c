@@ -5,6 +5,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 uint8_t* g_font_buffer_klarissa;
 stbtt_fontinfo g_font_klarissa;
@@ -47,7 +48,12 @@ bool initPainter(void) {
         return false;
     }
 
-    fread(g_font_buffer_klarissa, 1, size_1, font_file_1);
+    if (fread(g_font_buffer_klarissa, 1, (size_t) size_1, font_file_1) != (size_t) size_1) {
+        free(g_font_buffer_klarissa);
+        g_font_buffer_klarissa = NULL;
+        fclose(font_file_1);
+        return false;
+    }
     fclose(font_file_1);
 
     if (!stbtt_InitFont(&g_font_klarissa, g_font_buffer_klarissa,
@@ -102,7 +108,14 @@ bool initPainter(void) {
         return false;
     }
 
-    fread(g_font_buffer_pixeloid, 1, size_2, font_file_2);
+    if (fread(g_font_buffer_pixeloid, 1, (size_t) size_2, font_file_2) != (size_t) size_2) {
+        free(g_font_buffer_klarissa);
+        g_font_buffer_klarissa = NULL;
+        free(g_font_buffer_pixeloid);
+        g_font_buffer_pixeloid = NULL;
+        fclose(font_file_2);
+        return false;
+    }
     fclose(font_file_2);
 
     if (!stbtt_InitFont(&g_font_pixeloid, g_font_buffer_pixeloid,
@@ -260,6 +273,9 @@ void paintGradientCircle(SDL_Renderer* renderer, const Circle* c, const SDL_Colo
 
 void paintText(SDL_Renderer* renderer, const char* text, const SDL_FPoint p, const float font_size,
         const SDL_Color color, const int font) {
+    if (renderer == NULL || text == NULL || font_size <= 0.0f) {
+        return;
+    }
     if (font == FONT_KLARISSA && !g_font_buffer_klarissa || font == FONT_PIXELOID && !g_font_buffer_pixeloid) {
         return;
     }

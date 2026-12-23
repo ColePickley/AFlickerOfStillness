@@ -50,6 +50,7 @@ static void updatePlayer(GameData* game_data) {
     }
 
     movePlayer(game_data->player, &game_data->map_grid);
+    playerReloadCheck(game_data->player);
     bool is_moving = false;
     if (game_data->player->x_velocity != 0.0 || game_data->player->y_velocity != 0.0) {
         is_moving = true;
@@ -81,6 +82,10 @@ static void checkpointCheck(GameData* game_data, SDL_Window* window) {
         .x = (int) game_data->player->x / GRID_SIZE,
         .y = (int) game_data->player->y / GRID_SIZE
     };
+    if (player_pos.x < 0 || player_pos.y < 0 || player_pos.x >= game_data->num_map_cols ||
+            player_pos.y >= game_data->num_map_rows) {
+        return;
+    }
     if (game_data->map_grid[player_pos.y][player_pos.x] == CELL_CHECKPOINT &&
             !game_data->player->force_checkpoint_inactive) {
         bool new_checkpoint = true;
@@ -108,7 +113,10 @@ static void checkpointCheck(GameData* game_data, SDL_Window* window) {
                 SDL_Log("Maximum checkpoint history reached.");
                 return;
             }
-            game_data->num_hit_checkpoints++;
+            if (isEmptyCheckpointQueue(game_data->checkpoint_queue)) {
+                printf("Error: checkpoint queue is empty\n");
+                return;
+            }
             writeSave(game_data);
             if (game_data->last_checkpoint != NULL) {
                 destroyCheckpoint(&game_data->last_checkpoint);
@@ -117,14 +125,11 @@ static void checkpointCheck(GameData* game_data, SDL_Window* window) {
                 game_data->last_checkpoint = game_data->current_checkpoint;
             }
             game_data->current_checkpoint = dequeueCheckpoint(game_data->checkpoint_queue);
-            if (game_data->current_checkpoint == NULL) {
-                printf("Error: checkpoint queue is empty\n");
-                return;
-            }
             game_data->hit_checkpoints[game_data->num_hit_checkpoints] = (SDL_Point) {
                 .x = game_data->current_checkpoint->x,
                 .y = game_data->current_checkpoint->y
             };
+            game_data->num_hit_checkpoints++;
             if (!game_data->player->checkpoint_active) {
                 game_data->current_checkpoint->activation_time = SDL_GetTicks();
                 game_data->player->checkpoint_active = true;
@@ -244,7 +249,6 @@ static void updateEntities(GameData* game_data) {
             if (!addEntity(game_data, new_entity)) {
                 destroyEntity(&new_entity);
             }
-            game_data->entities[j]->last_ranged_attack_time = SDL_GetTicks();
         }
     }
 }

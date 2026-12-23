@@ -100,7 +100,9 @@ bool setStartScreenTextures(const StartScreen* start_screen, SDL_Renderer* rende
     if (!start_screen->textures->background_texture) {
         SDL_Log("Failed to create texture: %s", SDL_GetError());
         SDL_DestroySurface(start_screen->surfaces->left_panel_surface);
+        start_screen->surfaces->left_panel_surface = NULL;
         SDL_DestroySurface(start_screen->surfaces->right_panel_surface);
+        start_screen->surfaces->right_panel_surface = NULL;
         return false;
     }
 
@@ -111,7 +113,9 @@ bool setStartScreenTextures(const StartScreen* start_screen, SDL_Renderer* rende
     if (!start_screen->textures->left_panel_texture) {
         SDL_Log("Failed to create texture: %s", SDL_GetError());
         SDL_DestroySurface(start_screen->surfaces->right_panel_surface);
+        start_screen->surfaces->right_panel_surface = NULL;
         SDL_DestroyTexture(start_screen->textures->background_texture);
+        start_screen->textures->background_texture = NULL;
         return false;
     }
 
@@ -122,7 +126,9 @@ bool setStartScreenTextures(const StartScreen* start_screen, SDL_Renderer* rende
     if (!start_screen->textures->right_panel_texture) {
         SDL_Log("Failed to create texture: %s", SDL_GetError());
         SDL_DestroyTexture(start_screen->textures->background_texture);
+        start_screen->textures->background_texture = NULL;
         SDL_DestroyTexture(start_screen->textures->left_panel_texture);
+        start_screen->textures->left_panel_texture = NULL;
         return false;
     }
 
@@ -235,6 +241,7 @@ static bool setStartScreenSurfaces(const StartScreen* start_screen) {
     if (!start_screen->surfaces->left_panel_surface) {
         SDL_Log("Failed to load image: %s", SDL_GetError());
         SDL_DestroySurface(start_screen->surfaces->background_surface);
+        start_screen->surfaces->background_surface = NULL;
         return false;
     }
     // right panel
@@ -244,7 +251,9 @@ static bool setStartScreenSurfaces(const StartScreen* start_screen) {
     if (!start_screen->surfaces->right_panel_surface) {
         SDL_Log("Failed to load image: %s", SDL_GetError());
         SDL_DestroySurface(start_screen->surfaces->background_surface);
+        start_screen->surfaces->background_surface = NULL;
         SDL_DestroySurface(start_screen->surfaces->left_panel_surface);
+        start_screen->surfaces->left_panel_surface = NULL;
         return false;
     }
     return true;

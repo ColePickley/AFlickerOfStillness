@@ -8,6 +8,7 @@
 #define DIAGONAL_DIST 14
 
 #define MAX_NUM_NODES 128
+#define MAX_PATH_SIZE 128
 
 typedef struct Node Node;
 
@@ -32,7 +33,7 @@ void setEntityDirection(Entity* entity, const GameData* game_data);
  *----------------------------------------------------------------------------------------------------------------------
  */
 
-bool initEntityPath(EntityPath** path, const Node* end_node);
+bool initEntityPath(EntityPath** path, Node* end_node);
 
 void destroyEntityPath(EntityPath** path);
 

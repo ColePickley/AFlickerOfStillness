@@ -34,6 +34,7 @@ typedef struct {
     bool is_sprinting;
     bool primary_selected;
     bool attacking;
+    bool reloading;
     bool pickup_enabled;
     bool checkpoint_active;
     bool force_checkpoint_inactive;
@@ -71,6 +72,8 @@ Entity* playerRangedAttack(Player* player, Entity* const (*entities)[MAX_NUM_ENT
 
 void playerMeleeAttack(Player* player, Entity* const (*entities)[MAX_NUM_ENTITIES], int num_entities);
 
-void playerReload(const Player* player);
+void playerReload(Player* player);
+
+void playerReloadCheck(Player* player);
 
 #endif //AFLICKEROFSTILLNESS_PLAYER_H

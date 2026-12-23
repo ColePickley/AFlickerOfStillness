@@ -35,6 +35,10 @@ static int getYStepGridX(double y_step_x, double angle, int num_map_grid_cols);
  */
 
 void setPlayerRays(Player* player, const int rows, const int cols, const int map_grid[MAX_MAP_SIZE][MAX_MAP_SIZE]) {
+    if (player == NULL || map_grid == NULL || rows < 0 || cols < 0 || rows >= MAX_MAP_SIZE || cols >= MAX_MAP_SIZE) {
+        return;
+    }
+
     for (int i = 0; i < NUM_RAYS; i++) {
         setRay(player->x, player->y, player->rotation, &player->rays[i], rows, cols, map_grid);
     }
@@ -42,6 +46,9 @@ void setPlayerRays(Player* player, const int rows, const int cols, const int map
 
 void setRay(const double start_x, const double start_y, const double rotation, Ray* ray, const int rows, const int cols,
         const int map_grid[MAX_MAP_SIZE][MAX_MAP_SIZE]) {
+    if (ray == NULL || map_grid == NULL || rows < 0 || cols < 0 || rows >= MAX_MAP_SIZE || cols >= MAX_MAP_SIZE) {
+        return;
+    }
     const double angle = getAngle(ray, rotation);
     // the coordinates of the cell that the player/entity exists in
     const int player_grid_x = (int) (start_x / GRID_SIZE);

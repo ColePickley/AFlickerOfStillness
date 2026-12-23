@@ -137,7 +137,6 @@ void setEntityDirection(Entity* entity, const GameData* game_data) {
 }
 
 static void findEntityPath(Entity* entity, const GameData* game_data, const Player* player) {
-    if (entity->path != NULL) destroyEntityPath(&entity->path);
     Node* start_node;
     if (!initDefaultNode(&start_node)) {
         return;
@@ -187,7 +186,13 @@ static void findEntityPath(Entity* entity, const GameData* game_data, const Play
             return;
         }
     }
-    if (!initEntityPath(&entity->path, end_node)) entity->path = NULL;
+
+    EntityPath* new_path = NULL;
+    if (initEntityPath(&new_path, end_node)) {
+        destroyEntityPath(&entity->path);
+        entity->path = new_path;
+    }
+    destroyNode(&end_node);
     for (int i = 0; i < num_closed_nodes; i++) destroyNode(&closed_nodes[i]);
     destroyMinHeap(&open_nodes);
 }
@@ -277,12 +282,14 @@ static bool addNode(Node* parent, const Node* end_node, MinHeap* heap, Node* con
         if (node->pos.x == new_node->pos.x && node->pos.y == new_node->pos.y) {
             if (new_node->g_cost < node->g_cost) {
                 Node* removed_node = removeNode(heap, i);
-                destroyNode(&removed_node);
-            } else {
-                destroyNode(&new_node);
-                return false;
+                removed_node->f_cost = new_node->f_cost;
+                removed_node->g_cost = new_node->g_cost;
+                removed_node->h_cost = new_node->h_cost;
+                removed_node->parent_node = new_node->parent_node;
+                pushNode(heap, removed_node);
             }
-            break;
+            destroyNode(&new_node);
+            return false;
         }
     }
     // push new node
@@ -303,60 +310,71 @@ static int getHCost(const Node* new_node, const Node* end_node) {
  *----------------------------------------------------------------------------------------------------------------------
  */
 
-bool initEntityPath(EntityPath** path, const Node* end_node) {
-    if (path == NULL || end_node == NULL) {
-        return false;
-    }
+
+bool initEntityPath(EntityPath** path, Node* end_node) {
+    if (path == NULL || end_node == NULL) return false;
+
     *path = NULL;
     *path = malloc(sizeof(EntityPath));
     if (*path == NULL) {
         printf("Error allocating memory for EntityPath.\n");
         return false;
     }
+    (*path)->start_node = NULL;
+    (*path)->size = 0;
+
     uint16_t size = 1;
-    const Node* current_node = end_node;
+    Node* current_node = end_node;
     while (current_node->parent_node != NULL) {
         size++;
         current_node = current_node->parent_node;
+        if (size > MAX_PATH_SIZE) {
+            destroyEntityPath(path);
+            return false;
+        }
     }
+
+    Node* path_array[size];
+    current_node = end_node;
+    for (int i = size - 1; i >= 0; i--) {
+        path_array[i] = current_node;
+        if (current_node->parent_node != NULL) {
+            current_node = current_node->parent_node;
+        }
+    }
+
     PathNode* start_path_node = malloc(sizeof(PathNode));
     if (start_path_node == NULL) {
         printf("Error allocating memory for start_path_node.\n");
         destroyEntityPath(path);
         return false;
     }
-    (*path)->size = size;
+    start_path_node->next_node = NULL;
+
     (*path)->start_node = start_path_node;
+    (*path)->size = 1;
     PathNode* current_path_node = start_path_node;
-    for (int i = size - 1; i >= 0; i--) {
-        current_node = end_node;
-        for (int j = 0; j < i; j++) {
-            current_node = current_node->parent_node;
-        }
-        if (i == size - 1) {
-            current_path_node->pos = current_node->pos;
-            current_path_node->next_node = NULL;
-        } else {
+    for (int i = 0; i < size; i++) {
+        current_path_node->pos = path_array[i]->pos;
+        if (i < size - 1) {
             PathNode* new_node = malloc(sizeof(PathNode));
             if (new_node == NULL) {
                 printf("Error allocating memory for new_node.\n");
                 destroyEntityPath(path);
                 return false;
             }
-            new_node->pos = current_node->pos;
             new_node->next_node = NULL;
             current_path_node->next_node = new_node;
-            current_path_node = current_path_node->next_node;
+            current_path_node = new_node;
+            (*path)->size++;
         }
     }
     return true;
 }
 
 void destroyEntityPath(EntityPath** path) {
-    if (path == NULL || *path == NULL) {
-        printf("Error destroying entity path.\n");
-        return;
-    }
+    if (path == NULL || *path == NULL) return;
+
     PathNode* current = (*path)->start_node;
     while (current != NULL) {
         PathNode* next = current->next_node;
@@ -374,6 +392,7 @@ void destroyEntityPath(EntityPath** path) {
  */
 
 static bool initMinHeap(MinHeap** min_heap) {
+    if (min_heap == NULL) return false;
     *min_heap = malloc(sizeof(MinHeap));
     if (*min_heap == NULL) {
         printf("Error allocating memory for MinHeap.\n");
@@ -387,6 +406,7 @@ static bool initMinHeap(MinHeap** min_heap) {
 }
 
 static void destroyMinHeap(MinHeap** min_heap) {
+    if (min_heap == NULL || *min_heap == NULL) return;
     for (int i = 0; i < (*min_heap)->size; i++) {
         destroyNode(&(*min_heap)->nodes[i]);
     }

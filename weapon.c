@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <SDL3/SDL.h>
 
 static int getEntityId(int weapon_id);
 
@@ -16,6 +17,7 @@ static bool setWeaponInfo(Weapon* weapon);
 
 bool initWeapon(Weapon** weapon, const int weapon_id, int entity_id, const int mag_count,
                 const int ammo_count) {
+    if (weapon == NULL) return false;
     *weapon = malloc(sizeof(Weapon));
     if (*weapon == NULL) {
         printf("Failed to allocate memory for Weapon.\n");
@@ -62,7 +64,16 @@ bool isPrimaryWeapon(const Weapon* weapon) {
 }
 
 static int getEntityId(const int weapon_id) {
-    FILE *file = fopen("game_data/entity_info/entity_info.csv", "r");
+    // get directory
+    const char* base_path = SDL_GetBasePath();
+    if (!base_path) {
+        SDL_Log("Could not determine base path: %s", SDL_GetError());
+        return false;
+    }
+    char target_dir[512];
+    SDL_snprintf(target_dir, sizeof(target_dir), "%sgame_data/entity_info/entity_info.csv", base_path);
+
+    FILE *file = fopen(target_dir, "r");
     if (file == NULL) {
         perror("Error opening file");
         return -1;
@@ -95,13 +106,23 @@ static int getEntityId(const int weapon_id) {
 }
 
 static bool setWeaponInfo(Weapon* weapon) {
-    FILE *file = fopen("game_data/weapon_info/weapon_info.csv", "r");
+    // get directory
+    const char* base_path = SDL_GetBasePath();
+    if (!base_path) {
+        SDL_Log("Could not determine base path: %s", SDL_GetError());
+        return false;
+    }
+    char target_dir[512];
+    SDL_snprintf(target_dir, sizeof(target_dir), "%sgame_data/weapon_info/weapon_info.csv", base_path);
+
+    FILE *file = fopen(target_dir, "r");
     if (file == NULL) {
         perror("Error opening file");
         return false;
     }
     char line[500];
     bool id_found = false;
+    int num_successful_tokens = 0;
     int weapon_id = -1;
     while (fgets(line, sizeof(line), file) != NULL && !id_found) {
         line[strcspn(line, "\r\n")] = '\0';
@@ -147,16 +168,13 @@ static bool setWeaponInfo(Weapon* weapon) {
                 default:
                     break;
             }
-            if (weapon_id != weapon->weapon_id) {
-                break;
-            }
-            if (!id_found) {
-                id_found = true;
-            }
+            if (weapon_id != weapon->weapon_id) break;
+            if (!id_found) id_found = true;
+            num_successful_tokens++;
             token = strtok(NULL, ",");
             token_num++;
         }
     }
     fclose(file);
-    return id_found;
+    return id_found && num_successful_tokens == 11;
 }

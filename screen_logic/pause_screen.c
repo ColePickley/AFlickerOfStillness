@@ -85,8 +85,14 @@ bool setPauseScreenTextures(const PauseScreen* pause_screen, SDL_Renderer* rende
         pause_screen->surfaces->background_surfaces[i] = NULL;
         if (!pause_screen->textures->background_textures[i]) {
             SDL_Log("Failed to create texture: %s", SDL_GetError());
-            for (int j = 0; j < i; j++) SDL_DestroyTexture(pause_screen->textures->background_textures[j]);
-            for (int j = i + 1; j < 24; j++) SDL_DestroySurface(pause_screen->surfaces->background_surfaces[j]);
+            for (int j = 0; j < i; j++) {
+                SDL_DestroyTexture(pause_screen->textures->background_textures[j]);
+                pause_screen->textures->background_textures[j] = NULL;
+            }
+            for (int j = i + 1; j < 24; j++) {
+                SDL_DestroySurface(pause_screen->surfaces->background_surfaces[j]);
+                pause_screen->surfaces->background_surfaces[j] = NULL;
+            }
             return false;
         }
     }
@@ -346,7 +352,10 @@ static bool setPauseScreenSurfaces(const PauseScreen* pause_screen) {
         pause_screen->surfaces->background_surfaces[i] = IMG_Load(full_path);
         if (!pause_screen->surfaces->background_surfaces[i]) {
             SDL_Log("Failed to load image: %s", SDL_GetError());
-            for (int j = 0; j < i; j++) SDL_DestroySurface(pause_screen->surfaces->background_surfaces[j]);
+            for (int j = 0; j < i; j++) {
+                SDL_DestroySurface(pause_screen->surfaces->background_surfaces[j]);
+                pause_screen->surfaces->background_surfaces[j] = NULL;
+            }
             return false;
         }
     }

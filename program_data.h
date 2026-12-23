@@ -9,10 +9,6 @@ enum {
     GRAPHICS_QUALITY_LOW, GRAPHICS_QUALITY_MEDIUM, GRAPHICS_QUALITY_HIGH
 };
 
-enum {
-    CELL_OPEN_DOOR = -2, CELL_CHECKPOINT = -1, CELL_EMPTY = 0, CELL_WALL = 1, CELL_CLOSED_DOOR = 2
-};
-
 typedef struct {
     bool fullscreen;
     uint8_t frame_rate_cap;

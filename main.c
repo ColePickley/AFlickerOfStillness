@@ -47,12 +47,16 @@ int main(void) {
     if (!SDL_CreateWindowAndRenderer("A Flicker of Stillness: The Video Game",
         WINDOW_WIDTH, WINDOW_HEIGHT, SDL_WINDOW_RESIZABLE, &window, &renderer)) {
         SDL_Log("Window/Renderer creation failed! Error: %s", SDL_GetError());
+        SDL_DestroyRenderer(renderer);
+        SDL_DestroyWindow(window);
         destroyUserData(&user_data);
         SDL_Quit();
         return 1;
     }
     if (!SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND)) {
         SDL_Log("SDL_SetRenderDrawBlendMode failed! Error: %s", SDL_GetError());
+        SDL_DestroyRenderer(renderer);
+        SDL_DestroyWindow(window);
         destroyUserData(&user_data);
         SDL_Quit();
         return 1;
@@ -60,12 +64,16 @@ int main(void) {
     if (!SDL_SetRenderLogicalPresentation(renderer, WINDOW_WIDTH, WINDOW_HEIGHT,
             SDL_LOGICAL_PRESENTATION_LETTERBOX)) {
         SDL_Log("SDL_SetRenderLogicalPresentation failed! Error: %s", SDL_GetError());
+        SDL_DestroyRenderer(renderer);
+        SDL_DestroyWindow(window);
         destroyUserData(&user_data);
         SDL_Quit();
         return 1;
     }
     if (!SDL_SetWindowFullscreen(window, user_data->fullscreen)) {
         SDL_Log("SDL_SetWindowFullscreen failed! Error: %s", SDL_GetError());
+        SDL_DestroyRenderer(renderer);
+        SDL_DestroyWindow(window);
         destroyUserData(&user_data);
         SDL_Quit();
         return 1;
@@ -136,6 +144,7 @@ int main(void) {
         // frame rate control
         uint64_t end_time = SDL_GetPerformanceCounter();
         double time_elapsed = (double) (end_time - start_time) / (double) SDL_GetPerformanceFrequency();
+        if (user_data->frame_rate_cap < 0) user_data->frame_rate_cap = 30;
         const double target_frame_rate = 1.0 / user_data->frame_rate_cap;
         if (time_elapsed < target_frame_rate) {
             const uint32_t delay_ms = (uint32_t)((target_frame_rate - time_elapsed) * 1000.0);
@@ -145,7 +154,7 @@ int main(void) {
         if (frame_count >= 15) {
             end_time = SDL_GetPerformanceCounter();
             time_elapsed = (double) (end_time - start_time) / (double) SDL_GetPerformanceFrequency();
-            // printf("\rFPS: %.2f", 1.0 / time_elapsed);
+            printf("\rFPS: %.2f | Cap: %d", 1.0 / time_elapsed, user_data->frame_rate_cap);
             fflush(stdout);
             frame_count = 0;
         }

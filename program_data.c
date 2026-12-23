@@ -204,8 +204,8 @@ bool collectKey(GameData* game_data, const int entity_index) {
     if (game_data->player->num_keys >= MAX_NUM_KEYS) return false;
     const Entity* pickup_entity = game_data->entities[entity_index];
     const int entity_id = pickup_entity->texture_id;
-    const int grid_y = (int) (pickup_entity->y / 64);
-    const int grid_x = (int) (pickup_entity->x / 64);
+    const int grid_y = (int) (pickup_entity->y / GRID_SIZE);
+    const int grid_x = (int) (pickup_entity->x / GRID_SIZE);
     const int chunk = game_data->chunk_grid[grid_y][grid_x];
     Key* new_key;
     if (!initKey(&new_key, entity_id, chunk)) {

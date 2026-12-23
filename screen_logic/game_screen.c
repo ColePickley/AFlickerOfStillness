@@ -5,7 +5,6 @@
 #include <stdlib.h>
 #include <SDL3_image/SDL_image.h>
 
-#include "../painting_logic/checkpoint_painter.h"
 #include "../weapon.h"
 #include "../constants.h"
 #include "../functions.h"
@@ -45,7 +44,7 @@ static void setEntityVectors(const GameData* game_data);
 
 static void quickSortEntities(Entity* entities[MAX_NUM_ENTITIES], int low, int high);
 
-static double getEntityAngle(const Entity* entity, double player_vect_x, double player_vect_y);
+static double getEntityAngle(Entity* entity, double player_vect_x, double player_vect_y);
 
 static int getTextureSide(double angle, Ray ray);
 
@@ -86,6 +85,20 @@ bool initGameScreen(GameScreen** game_screen, GameData* game_data) {
         printf("Failed to allocate Game Screen\n");
         return false;
     }
+
+    if (!initPlayerUIPainter(&(*game_screen)->ui_painter, game_data)) {
+        printf("Failed to initialize player UI painter\n");
+        free(*game_screen);
+        *game_screen = NULL;
+        return false;
+    }
+    if (!initCheckpointPainter(&(*game_screen)->checkpoint_painter)) {
+        printf("Failed to initialize checkpoint painter\n");
+        free(*game_screen);
+        *game_screen = NULL;
+        return false;
+    }
+
     (*game_screen)->bob_down = false;
     (*game_screen)->last_paint_time = 0;
 
@@ -118,16 +131,6 @@ bool initGameScreen(GameScreen** game_screen, GameData* game_data) {
         destroyGameScreen(game_screen);
         return false;
     }
-    if (!initPlayerUIPainter(&(*game_screen)->ui_painter, game_data)) {
-        printf("Failed to initialize player UI painter\n");
-        (*game_screen)->ui_painter = NULL;
-        destroyGameScreen(game_screen);
-        return false;
-    }
-    if (!initCheckpointPainter()) {
-        destroyGameScreen(game_screen);
-        return false;
-    }
     return true;
 }
 
@@ -137,7 +140,10 @@ bool setGameScreenTextures(GameScreen* game_screen, SDL_Renderer* renderer) {
         if (!texture) {
             SDL_Log("Failed to create texture: %s", SDL_GetError());
             SDL_DestroySurface(game_screen->sky_surface);
-            for (int j = 0; j < i; j++) SDL_DestroyTexture(game_screen->map_textures[j]);
+            for (int j = 0; j < i; j++) {
+                SDL_DestroyTexture(game_screen->map_textures[j]);
+                game_screen->map_textures[j] = NULL;
+            }
             return false;
         }
         SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
@@ -149,8 +155,14 @@ bool setGameScreenTextures(GameScreen* game_screen, SDL_Renderer* renderer) {
         if (!texture) {
             SDL_Log("Failed to create texture: %s", SDL_GetError());
             SDL_DestroySurface(game_screen->sky_surface);
-            for (int j = 0; j < game_screen->num_map_textures; j++) SDL_DestroyTexture(game_screen->map_textures[j]);
-            for (int j = 0; j < i; j++) SDL_DestroyTexture(game_screen->entity_textures[j]);
+            for (int j = 0; j < game_screen->num_map_textures; j++) {
+                SDL_DestroyTexture(game_screen->map_textures[j]);
+                game_screen->map_textures[j] = NULL;
+            }
+            for (int j = 0; j < i; j++) {
+                SDL_DestroyTexture(game_screen->entity_textures[j]);
+                game_screen->entity_textures[j] = NULL;
+            }
             return false;
         }
         SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
@@ -161,8 +173,14 @@ bool setGameScreenTextures(GameScreen* game_screen, SDL_Renderer* renderer) {
     if (!texture) {
         SDL_Log("Failed to create texture: %s", SDL_GetError());
         SDL_DestroySurface(game_screen->sky_surface);
-        for (int j = 0; j < game_screen->num_map_textures; j++) SDL_DestroyTexture(game_screen->map_textures[j]);
-        for (int j = 0; j < game_screen->num_entity_textures; j++) SDL_DestroyTexture(game_screen->entity_textures[j]);
+        for (int j = 0; j < game_screen->num_map_textures; j++) {
+            SDL_DestroyTexture(game_screen->map_textures[j]);
+            game_screen->map_textures[j] = NULL;
+        }
+        for (int j = 0; j < game_screen->num_entity_textures; j++) {
+            SDL_DestroyTexture(game_screen->entity_textures[j]);
+            game_screen->entity_textures[j] = NULL;
+        }
         return false;
     }
     SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
@@ -172,9 +190,16 @@ bool setGameScreenTextures(GameScreen* game_screen, SDL_Renderer* renderer) {
     game_screen->sky_texture = texture;
     if (!setPlayerUIPainterTextures(game_screen->ui_painter, renderer)) {
         printf("Failed to set player UI painter textures\n");
-        for (int j = 0; j < game_screen->num_map_textures; j++) SDL_DestroyTexture(game_screen->map_textures[j]);
-        for (int j = 0; j < game_screen->num_entity_textures; j++) SDL_DestroyTexture(game_screen->entity_textures[j]);
+        for (int j = 0; j < game_screen->num_map_textures; j++) {
+            SDL_DestroyTexture(game_screen->map_textures[j]);
+            game_screen->map_textures[j] = NULL;
+        }
+        for (int j = 0; j < game_screen->num_entity_textures; j++) {
+            SDL_DestroyTexture(game_screen->entity_textures[j]);
+            game_screen->entity_textures[j] = NULL;
+        }
         SDL_DestroyTexture(game_screen->sky_texture);
+        game_screen->sky_texture = NULL;
         return false;
     }
     return true;
@@ -211,7 +236,7 @@ void destroyGameScreen(GameScreen** game_screen) {
         (*game_screen)->sky_surface = NULL;
     }
     destroyPlayerUIPainter(&(*game_screen)->ui_painter);
-    destroyCheckpointPainter();
+    destroyCheckpointPainter(&(*game_screen)->checkpoint_painter);
     free(*game_screen);
     *game_screen = NULL;
 }
@@ -251,7 +276,7 @@ ScreenChange paintGameScreen(GameScreen* game_screen, SDL_Renderer* renderer, Ga
     drawEntities(game_screen, renderer, game_data);
     paintPlayerUI(game_screen->ui_painter, renderer, game_data->player, game_screen->entity_textures);
     if (game_data->player->checkpoint_active) {
-        paintCheckpoint(renderer, game_data->current_checkpoint);
+        paintCheckpoint(game_screen->checkpoint_painter, renderer, game_data->current_checkpoint);
     }
     return NO_CHANGE;
 }
@@ -337,8 +362,11 @@ static void drawCeilingLine(const GameScreen* game_screen, SDL_Renderer* rendere
         const int texture_y = max(0, ceiling_y % GRID_SIZE);
         ceiling_y = max(0, min(game_data->num_map_rows - 1, ceiling_y / GRID_SIZE));
         const int texture_index = game_data->texture_locations[ceiling_y][ceiling_x][4];
-        if (texture_index == 0) continue;
-        SDL_Color color;
+        SDL_Color color = {.r = 0, .g = 0, .b = 0, .a = 0};
+        if (texture_index <= 0 || texture_index >= MAX_NUM_MAP_TEXTURES ||
+                game_screen->map_surfaces[texture_index] == NULL) {
+            continue;
+        }
         setSurfacePixelColor(game_screen->map_surfaces[texture_index], texture_x, texture_y, &color);
         SDL_FRect rect = {
             .x = (float) (ray_num * LINE_WIDTH),
@@ -364,7 +392,11 @@ static void drawFloorLine(const GameScreen* game_screen, SDL_Renderer* renderer,
         const int texture_y = max(0, floor_y % GRID_SIZE);
         floor_y = max(0, min(game_data->num_map_rows - 1, floor_y / GRID_SIZE));
         const int texture_index = game_data->texture_locations[floor_y][floor_x][5];
-        SDL_Color color;
+        SDL_Color color = {.r = 0, .g = 0, .b = 0, .a = 0};
+        if (texture_index <= 0 || texture_index >= MAX_NUM_MAP_TEXTURES ||
+                game_screen->map_surfaces[texture_index] == NULL) {
+            continue;
+        }
         setSurfacePixelColor(game_screen->map_surfaces[texture_index], texture_x, texture_y, &color);
         SDL_SetRenderDrawColor(renderer, color.r, color.g, color.b, color.a);
         SDL_FRect rect = {
@@ -412,6 +444,7 @@ static void drawEntities(const GameScreen* game_screen, SDL_Renderer* renderer, 
         if (entity->vect_mag == 0) continue;
         const double angle = getEntityAngle(entity, player_vect_x, player_vect_y);
         const double adjusted_entity_vect_mag = entity->vect_mag * cos(toRadians(max(-30.0, min(30.0, angle))));
+        if (adjusted_entity_vect_mag <= 0.0001) continue;
 
         const int entity_size = (int) round(entity->scale * WINDOW_HEIGHT / adjusted_entity_vect_mag);
         const int entity_height = (int) round(entity->height * 2 * WINDOW_HEIGHT / adjusted_entity_vect_mag);
@@ -453,9 +486,9 @@ static void drawEntities(const GameScreen* game_screen, SDL_Renderer* renderer, 
  *----------------------------------------------------------------------------------------------------------------------
  */
 
-void gameScreenMousePressed(GameScreen* game_screen, const SDL_FPoint mouse_pos, const GameData* game_data) {
+void gameScreenMousePressed(const GameScreen* game_screen, const SDL_FPoint mouse_pos, const GameData* game_data) {
     if (game_data->player->checkpoint_active) {
-        checkpointMousePressed(mouse_pos, game_data->current_checkpoint);
+        checkpointMousePressed(game_screen->checkpoint_painter, mouse_pos, game_data->current_checkpoint);
         return;
     }
     if (!game_data->player->primary_selected) return;
@@ -467,7 +500,8 @@ void gameScreenMousePressed(GameScreen* game_screen, const SDL_FPoint mouse_pos,
 ScreenChange gameScreenMouseReleased(GameScreen* game_screen, const SDL_FPoint mouse_pos, const GameData* game_data,
         SDL_Window* window) {
     if (game_data->player->checkpoint_active) {
-        checkpointMouseReleased(mouse_pos, game_data->current_checkpoint, game_data, window);
+        checkpointMouseReleased(game_screen->checkpoint_painter, mouse_pos, game_data->current_checkpoint, game_data,
+            window);
         return NO_CHANGE;
     }
     game_data->player->attacking = false;
@@ -494,10 +528,10 @@ void gameScreenMouseClicked(GameScreen* game_screen, SDL_FPoint mouse_pos, GameD
     }
 }
 
-void gameScreenMouseDragged(GameScreen* game_screen, const SDL_FPoint mouse_pos, const GameData* game_data,
+void gameScreenMouseDragged(const GameScreen* game_screen, const SDL_FPoint mouse_pos, const GameData* game_data,
         const UserData* user_data) {
     if (game_data->player->checkpoint_active) {
-        checkpointMouseDragged(mouse_pos);
+        checkpointMouseDragged(game_screen->checkpoint_painter, mouse_pos);
     }
 }
 
@@ -523,13 +557,18 @@ void gameScreenKeyPressed(const SDL_Keycode keycode, const GameData* game_data) 
             game_data->player->d_pressed = true;
             break;
         case SDLK_1:
-            game_data->player->primary_selected = true;
+            if (!game_data->player->reloading) {
+                game_data->player->primary_selected = true;
+            }
             break;
         case SDLK_2:
-            game_data->player->primary_selected = false;
+            if (!game_data->player->reloading) {
+                game_data->player->primary_selected = false;
+            }
             break;
         case SDLK_LSHIFT:
-            if (game_data->player->sprint_time > 0) game_data->player->is_sprinting = true;
+            if (game_data->player->sprint_time > 0)
+                game_data->player->is_sprinting = true;
             break;
         default:
             break;
@@ -625,8 +664,11 @@ static void quickSortEntities(Entity* entities[MAX_NUM_ENTITIES], const int low,
     }
 }
 
-static double getEntityAngle(const Entity* entity, const double player_vect_x, const double player_vect_y) {
+static double getEntityAngle(Entity* entity, const double player_vect_x, const double player_vect_y) {
     const double dot_product = entity->vect_x * player_vect_x + entity->vect_y * player_vect_y;
+    if (entity->vect_mag <= 0.0001) {
+        entity->vect_mag = 0.1;
+    }
     double cosine = dot_product / entity->vect_mag;
     cosine = max(-1.0, min(1.0, cosine));
     double angle = toDegrees(acos(cosine));
@@ -651,9 +693,17 @@ static int getTextureSide(const double angle, const Ray ray) {
 
 static SDL_Texture* getWallTexture(const GameScreen* game_screen, const GameData* game_data, const double angle,
         const Ray ray, const int side) {
+    if (side < 0 || side > 5) return game_screen->map_textures[0];
     const int x = getWallTextureIndexX(game_data, angle, ray);
     const int y = getWallTextureIndexY(game_data, angle, ray);
-    return game_screen->map_textures[game_data->texture_locations[y][x][side]];
+    if (x < 0 || x >= game_data->num_map_cols || y < 0 || y >= game_data->num_map_rows ||
+            game_data->texture_locations[y][x][side] < 0 ||
+            game_data->texture_locations[y][x][side] >= game_screen->num_map_textures) {
+        return game_screen->map_textures[0];
+    }
+    SDL_Texture* texture = game_screen->map_textures[game_data->texture_locations[y][x][side]];
+    if (texture == NULL) return game_screen->map_textures[0];
+    return texture;
 }
 
 static int getWallTextureIndexX(const GameData* game_data, const double angle, const Ray ray) {

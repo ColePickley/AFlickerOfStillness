@@ -1,13 +1,11 @@
 #ifndef AFLICKEROFSTILLNESS_FUNCTIONS_H
 #define AFLICKEROFSTILLNESS_FUNCTIONS_H
 #include <stdint.h>
-#include <SDL3/SDL.h>
 #include "constants.h"
 #include "player.h"
 
 #define max(a,b) ((a) > (b) ? (a) : (b))
 #define min(a,b) ((a) < (b) ? (a) : (b))
-#define len(array) (sizeof(array) / sizeof((array)[0]))
 
 static double toRadians(const double degrees) {
     return degrees * 0.0174532925199433;
@@ -73,10 +71,10 @@ static bool isYCollision(const SDL_FPoint pos, int (*map_grid)[MAX_MAP_SIZE][MAX
     if (grid_x < 0 || grid_x >= MAX_MAP_SIZE || grid_y < 0 || grid_y >= MAX_MAP_SIZE) {
         return true;
     }
-    if ((*map_grid)[grid_y][grid_x] == 1) {
+    if ((*map_grid)[grid_y][grid_x] == CELL_WALL) {
         return true;
     }
-    if ((*map_grid)[grid_y][grid_x] == 2) {
+    if ((*map_grid)[grid_y][grid_x] == CELL_CLOSED_DOOR) {
         if (player == NULL) return true;
         (*map_grid)[grid_y][grid_x] = -2;
     }

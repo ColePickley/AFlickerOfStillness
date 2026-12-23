@@ -12,6 +12,10 @@ typedef enum {
     DEATH_SCREEN = 5
 }ScreenChange;
 
+enum {
+    CELL_OPEN_DOOR = -2, CELL_CHECKPOINT = -1, CELL_EMPTY = 0, CELL_WALL = 1, CELL_CLOSED_DOOR = 2
+};
+
 #if defined(_WIN32) || defined(_WIN64)
     #define TARGET_SEP '\\'
     #define WRONG_SEP '/'

@@ -22,15 +22,18 @@ bool initPageLabel(Label** label, const SDL_FRect rect, const char* text, const 
     return true;
 }
 
-bool initCheckpointPage(CheckpointPage** checkpoint_page, Label* page_labels[10], CheckpointPage* prev_page,
-        CheckpointPage* next_page) {
+bool initCheckpointPage(CheckpointPage** checkpoint_page, Label* page_labels[MAX_NUM_PAGE_LABELS],
+        CheckpointPage* prev_page, CheckpointPage* next_page) {
     if (checkpoint_page == NULL) return false;
     *checkpoint_page = malloc(sizeof(CheckpointPage));
     if (*checkpoint_page == NULL) {
         printf("Failed to allocate CheckpointPage.\n");
         return false;
     }
-    memcpy((*checkpoint_page)->page_labels, page_labels, sizeof(Label*) * MAX_NUM_PAGE_LABELS);
+
+    for (int i = 0; i < MAX_NUM_PAGE_LABELS; i++) {
+        (*checkpoint_page)->page_labels[i] = page_labels != NULL ? page_labels[i] : NULL;
+    }
     (*checkpoint_page)->prev_page = prev_page;
     (*checkpoint_page)->next_page = next_page;
     return true;

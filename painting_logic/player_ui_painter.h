@@ -5,8 +5,6 @@
 
 typedef struct {
     int num_weapon_textures;
-    int hotbar_weapon1_texture_index;
-    int hotbar_weapon2_texture_index;
     SDL_Surface* ammo_surface;
     SDL_Texture* ammo_texture;
     SDL_Surface* mag_surface;

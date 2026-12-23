@@ -1,16 +1,23 @@
 #include "checkpoint_painter.h"
 
 #include <stdio.h>
-
 #include "../constants.h"
 #include "button.h"
 
-static Label* page_label = NULL;
-static Button* back_button = NULL;
-static Button* next_button = NULL;
-static Button* done_button = NULL;
+bool initCheckpointPainter(CheckpointPainter** checkpoint_painter) {
+    if (checkpoint_painter == NULL) return false;
 
-bool initCheckpointPainter(void) {
+    *checkpoint_painter = malloc(sizeof(CheckpointPainter));
+    if (*checkpoint_painter == NULL) {
+        printf("Failed to allocate CheckpointPainter.\n");
+        return false;
+    }
+
+    (*checkpoint_painter)->page_label = NULL;
+    (*checkpoint_painter)->back_button = NULL;
+    (*checkpoint_painter)->next_button = NULL;
+    (*checkpoint_painter)->done_button = NULL;
+
     const SDL_FRect page_rect = {
         .x = CHECKPOINT_PAGE_X,
         .y = CHECKPOINT_PAGE_Y,
@@ -24,9 +31,11 @@ bool initCheckpointPainter(void) {
     };
     LabelTextData page_text_data;
     setDefaultLabelTextData(&page_text_data);
-    if (!initLabel(&page_label, page_rect, (SDL_Color) {.r = 0, .g = 0, .b = 0, .a = 100}, page_style_data,
-            page_text_data)) {
+    if (!initLabel(&(*checkpoint_painter)->page_label, page_rect, (SDL_Color) {.r = 0, .g = 0, .b = 0, .a = 100},
+            page_style_data, page_text_data)) {
         printf("Failed to initialize CheckpointPainter.\n");
+        free(*checkpoint_painter);
+        *checkpoint_painter = NULL;
         return false;
     }
 
@@ -58,13 +67,17 @@ bool initCheckpointPainter(void) {
     if (!initLabel(&back_label, back_rect, (SDL_Color) {.r = 0, .g = 0, .b = 0, .a = 100}, style_data,
     back_text_data)) {
         printf("Failed to initialize CheckpointPainter.\n");
-        destroyLabel(&page_label);
+        destroyLabel(&(*checkpoint_painter)->page_label);
+        free(*checkpoint_painter);
+        *checkpoint_painter = NULL;
         return false;
     }
-    if (!initButton(&back_button, back_label, color_data)) {
+    if (!initButton(&(*checkpoint_painter)->back_button, back_label, color_data)) {
         printf("Failed to initialize CheckpointPainter.\n");
-        destroyLabel(&page_label);
+        destroyLabel(&(*checkpoint_painter)->page_label);
         destroyLabel(&back_label);
+        free(*checkpoint_painter);
+        *checkpoint_painter = NULL;
         return false;
     }
 
@@ -82,15 +95,19 @@ bool initCheckpointPainter(void) {
     if (!initLabel(&next_label, next_rect, (SDL_Color) {.r = 0, .g = 0, .b = 0, .a = 100}, style_data,
             next_text_data)) {
         printf("Failed to initialize CheckpointPainter.\n");
-        destroyLabel(&page_label);
-        destroyButton(&back_button);
+        destroyLabel(&(*checkpoint_painter)->page_label);
+        destroyButton(&(*checkpoint_painter)->back_button);
+        free(*checkpoint_painter);
+        *checkpoint_painter = NULL;
         return false;
     }
-    if (!initButton(&next_button, next_label, color_data)) {
+    if (!initButton(&(*checkpoint_painter)->next_button, next_label, color_data)) {
         printf("Failed to initialize CheckpointPainter.\n");
-        destroyLabel(&page_label);
-        destroyButton(&back_button);
+        destroyLabel(&(*checkpoint_painter)->page_label);
+        destroyButton(&(*checkpoint_painter)->back_button);
         destroyLabel(&next_label);
+        free(*checkpoint_painter);
+        *checkpoint_painter = NULL;
         return false;
     }
 
@@ -108,33 +125,41 @@ bool initCheckpointPainter(void) {
     if (!initLabel(&done_label, done_rect, (SDL_Color) {.r = 0, .g = 0, .b = 0, .a = 100}, style_data,
             done_text_data)) {
         printf("Failed to initialize CheckpointPainter.\n");
-        destroyLabel(&page_label);
-        destroyButton(&back_button);
-        destroyButton(&next_button);
+        destroyLabel(&(*checkpoint_painter)->page_label);
+        destroyButton(&(*checkpoint_painter)->back_button);
+        destroyButton(&(*checkpoint_painter)->next_button);
+        free(*checkpoint_painter);
+        *checkpoint_painter = NULL;
         return false;
     }
-    if (!initButton(&done_button, done_label, color_data)) {
+    if (!initButton(&(*checkpoint_painter)->done_button, done_label, color_data)) {
         printf("Failed to initialize CheckpointPainter.\n");
-        destroyLabel(&page_label);
-        destroyButton(&back_button);
-        destroyButton(&next_button);
+        destroyLabel(&(*checkpoint_painter)->page_label);
+        destroyButton(&(*checkpoint_painter)->back_button);
+        destroyButton(&(*checkpoint_painter)->next_button);
         destroyLabel(&done_label);
+        free(*checkpoint_painter);
+        *checkpoint_painter = NULL;
         return false;
     }
     return true;
 }
 
-void destroyCheckpointPainter(void) {
-    destroyLabel(&page_label);
-    destroyButton(&back_button);
-    destroyButton(&next_button);
-    destroyButton(&done_button);
+void destroyCheckpointPainter(CheckpointPainter** checkpoint_painter) {
+    if (checkpoint_painter == NULL || *checkpoint_painter == NULL) return;
+    destroyLabel(&(*checkpoint_painter)->page_label);
+    destroyButton(&(*checkpoint_painter)->back_button);
+    destroyButton(&(*checkpoint_painter)->next_button);
+    destroyButton(&(*checkpoint_painter)->done_button);
+    free(*checkpoint_painter);
+    *checkpoint_painter = NULL;
 }
 
-void paintCheckpoint(SDL_Renderer* renderer, const Checkpoint* checkpoint) {
+void paintCheckpoint(const CheckpointPainter* checkpoint_painter, SDL_Renderer* renderer,
+        const Checkpoint* checkpoint) {
     SDL_SetRenderDrawColor(renderer, 100, 100, 100, 150);
     SDL_RenderFillRect(renderer, &(SDL_FRect) {.x = 0, .y = 0, .w = WINDOW_WIDTH, .h = WINDOW_HEIGHT});
-    paintLabel(renderer, page_label);
+    paintLabel(renderer, checkpoint_painter->page_label);
     for (int i = 0; i < MAX_NUM_PAGE_LABELS; i++) {
         if (checkpoint->current_page->page_labels[i] != NULL) {
             paintLabel(renderer, checkpoint->current_page->page_labels[i]);
@@ -143,12 +168,12 @@ void paintCheckpoint(SDL_Renderer* renderer, const Checkpoint* checkpoint) {
         }
     }
     if (checkpoint->current_page->prev_page != NULL) {
-        paintLabel(renderer, back_button->label);
+        paintLabel(renderer, checkpoint_painter->back_button->label);
     }
     if (checkpoint->current_page->next_page != NULL) {
-        paintLabel(renderer, next_button->label);
+        paintLabel(renderer, checkpoint_painter->next_button->label);
     } else {
-        paintLabel(renderer, done_button->label);
+        paintLabel(renderer, checkpoint_painter->done_button->label);
     }
 }
 
@@ -158,27 +183,29 @@ void paintCheckpoint(SDL_Renderer* renderer, const Checkpoint* checkpoint) {
  *----------------------------------------------------------------------------------------------------------------------
  */
 
-void checkpointMousePressed(const SDL_FPoint mouse_pos, const Checkpoint* checkpoint) {
-    if (buttonPressCheck(back_button, mouse_pos)) return;
+void checkpointMousePressed(const CheckpointPainter* checkpoint_painter, const SDL_FPoint mouse_pos,
+        const Checkpoint* checkpoint) {
+    if (buttonPressCheck(checkpoint_painter->back_button, mouse_pos)) return;
     if (checkpoint->current_page->next_page != NULL) {
-        buttonPressCheck(next_button, mouse_pos);
+        buttonPressCheck(checkpoint_painter->next_button, mouse_pos);
     } else {
-        buttonPressCheck(done_button, mouse_pos);
+        buttonPressCheck(checkpoint_painter->done_button, mouse_pos);
     }
 }
 
-void checkpointMouseReleased(const SDL_FPoint mouse_pos, Checkpoint* checkpoint, const GameData* game_data,
-        SDL_Window* window) {
-    if (buttonReleaseCheck(back_button, mouse_pos) && checkpoint->current_page->prev_page != NULL) {
+void checkpointMouseReleased(const CheckpointPainter* checkpoint_painter, const SDL_FPoint mouse_pos,
+        Checkpoint* checkpoint, const GameData* game_data, SDL_Window* window) {
+    if (buttonReleaseCheck(checkpoint_painter->back_button, mouse_pos) && checkpoint->current_page->prev_page != NULL) {
         checkpoint->current_page = checkpoint->current_page->prev_page;
     }
-    if (buttonReleaseCheck(next_button, mouse_pos) && checkpoint->current_page->next_page != NULL) {
+    if (buttonReleaseCheck(checkpoint_painter->next_button, mouse_pos) && checkpoint->current_page->next_page != NULL) {
         checkpoint->current_page = checkpoint->current_page->next_page;
-        turnOffButton(done_button);
-        game_data->player->block_next_attack = true;
-    } else if (buttonReleaseCheck(done_button, mouse_pos) && checkpoint->current_page->next_page == NULL) {
+        turnOffButton(checkpoint_painter->done_button);
+    } else if (buttonReleaseCheck(checkpoint_painter->done_button, mouse_pos) &&
+            checkpoint->current_page->next_page == NULL) {
         game_data->player->checkpoint_active = false;
         game_data->player->force_checkpoint_inactive = true;
+        game_data->player->block_next_attack = true;
 
         const uint64_t now = SDL_GetTicks();
         const uint64_t checkpoint_time = game_data->current_checkpoint->activation_time;
@@ -199,8 +226,8 @@ void checkpointMouseReleased(const SDL_FPoint mouse_pos, Checkpoint* checkpoint,
     }
 }
 
-void checkpointMouseDragged(const SDL_FPoint mouse_pos) {
-    buttonMouseDragCheck(back_button, mouse_pos);
-    buttonMouseDragCheck(next_button, mouse_pos);
-    buttonMouseDragCheck(done_button, mouse_pos);
+void checkpointMouseDragged(const CheckpointPainter* checkpoint_painter, const SDL_FPoint mouse_pos) {
+    buttonMouseDragCheck(checkpoint_painter->back_button, mouse_pos);
+    buttonMouseDragCheck(checkpoint_painter->next_button, mouse_pos);
+    buttonMouseDragCheck(checkpoint_painter->done_button, mouse_pos);
 }

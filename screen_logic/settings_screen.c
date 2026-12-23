@@ -22,7 +22,7 @@ static void setAllSettingsScreenLabelTextData(const UserData* user_data, LabelTe
     LabelTextData* fps_label_text_data, LabelTextData* graphics_quality_label_text_data,
     LabelTextData* sensitivity_label_text_data);
 
-static void resetAllSettingsScreenLabelTextData(const SettingsScreen* settings_screen, const UserData* user_data);
+static void resetSettingsScreenText(const SettingsScreen* settings_screen, const UserData* user_data);
 
 static bool setSettingsScreenButtons(SettingsScreen* settings_screen, const UserData* user_data);
 
@@ -130,6 +130,7 @@ bool setSettingsScreenTextures(const SettingsScreen* settings_screen, SDL_Render
     if (!settings_screen->textures->left_background_texture) {
         SDL_Log("Failed to create texture: %s", SDL_GetError());
         SDL_DestroySurface(settings_screen->surfaces->right_background_surface);
+        settings_screen->surfaces->right_background_surface = NULL;
         return false;
     }
 
@@ -140,15 +141,10 @@ bool setSettingsScreenTextures(const SettingsScreen* settings_screen, SDL_Render
     if (!settings_screen->textures->right_background_texture) {
         SDL_Log("Failed to create texture: %s", SDL_GetError());
         SDL_DestroyTexture(settings_screen->textures->left_background_texture);
+        settings_screen->textures->left_background_texture = NULL;
         return false;
     }
     return true;
-}
-
-void resetSettingsScreen(SettingsScreen* settings_screen, const UserData* user_data) {
-    setSettingsScreenLabels(settings_screen, user_data);
-    setSettingsScreenButtons(settings_screen, user_data);
-    setSettingsScreenRects(settings_screen);
 }
 
 void destroySettingsScreen(SettingsScreen** settings_screen) {
@@ -284,7 +280,7 @@ void settingsScreenMousePressed(const SettingsScreen* settings_screen, const SDL
     buttonPressCheck(settings_screen->save_button, mouse_pos);
 }
 
-ScreenChange settingsScreenMouseReleased(SettingsScreen* settings_screen, const SDL_FPoint mouse_pos,
+ScreenChange settingsScreenMouseReleased(const SettingsScreen* settings_screen, const SDL_FPoint mouse_pos,
         UserData* user_data, SDL_Window* window) {
     turnOffButton(settings_screen->fps_button);
     turnOffButton(settings_screen->graphics_quality_button);
@@ -302,27 +298,36 @@ ScreenChange settingsScreenMouseReleased(SettingsScreen* settings_screen, const 
             frame_rate_cap = 120;
         }
         user_data->frame_rate_cap = frame_rate_cap;
-        resetSettingsScreen(settings_screen, user_data);
+        resetSettingsScreenText(settings_screen, user_data);
     } else if (settings_screen->graphics_quality_button->is_selected) {
         float adjusted_x = mouse_pos.x - ((WINDOW_WIDTH - 800.0f) / 2.0f + 30.0f);
         adjusted_x = max(0.0f, min(730.0f, adjusted_x));
         user_data->graphics_quality = (uint8_t) max(0, min(2, round((double) adjusted_x / 730.0 * 2.0)));
-        resetSettingsScreen(settings_screen, user_data);
+        resetSettingsScreenText(settings_screen, user_data);
     } else if (settings_screen->sensitivity_button->is_selected) {
         float adjusted_x = mouse_pos.x - ((WINDOW_WIDTH - 800.0f) / 2.0f + 30.0f);
         adjusted_x = max(0.0f, min(730.0f, adjusted_x));
         user_data->sensitivity = (uint8_t) max(0, min(100, (int) (adjusted_x / 730.0f * 100.0f)));
-        resetSettingsScreen(settings_screen, user_data);
+        resetSettingsScreenText(settings_screen, user_data);
     } else if (buttonReleaseCheck(settings_screen->fullscreen_button, mouse_pos)) {
         user_data->fullscreen = !user_data->fullscreen;
-        SDL_SetWindowFullscreen(window, user_data->fullscreen);
-        resetSettingsScreen(settings_screen, user_data);
+        if (!SDL_SetWindowFullscreen(window, user_data->fullscreen)) {
+            SDL_Log("SDL_SetWindowFullscreen failed! Error: %s", SDL_GetError());
+            user_data->fullscreen = !user_data->fullscreen;
+        } else {
+            resetSettingsScreenText(settings_screen, user_data);
+        }
     } else if (buttonReleaseCheck(settings_screen->back_button, mouse_pos)) {
         screen_change = settings_screen->prev_screen_change;
     } else if (buttonReleaseCheck(settings_screen->reset_button, mouse_pos)) {
+        const bool prev_fullscreen = user_data->fullscreen;
         resetUserData(user_data);
-        SDL_SetWindowFullscreen(window, user_data->fullscreen);
-        resetSettingsScreen(settings_screen, user_data);
+        if (!SDL_SetWindowFullscreen(window, user_data->fullscreen)) {
+            SDL_Log("SDL_SetWindowFullscreen failed! Error: %s", SDL_GetError());
+            if (prev_fullscreen != user_data->fullscreen) user_data->fullscreen = !user_data->fullscreen;
+        } else {
+            resetSettingsScreenText(settings_screen, user_data);
+        }
     } else if (buttonReleaseCheck(settings_screen->save_button, mouse_pos)) {
         saveUserData(user_data);
     }
@@ -348,7 +353,7 @@ void settingsScreenMouseDragged(const SettingsScreen* settings_screen, const SDL
         user_data->frame_rate_cap = frame_rate_cap;
         const float slider_x = 730.0f * ((float) slider_state / 2.0f);
         settings_screen->fps_button->label->rect.x = slider_x + ((WINDOW_WIDTH - 800.0f) / 2.0f + 25.0f);
-        resetAllSettingsScreenLabelTextData(settings_screen, user_data);
+        resetSettingsScreenText(settings_screen, user_data);
     }
 
     if (settings_screen->graphics_quality_button->is_selected) {
@@ -357,7 +362,7 @@ void settingsScreenMouseDragged(const SettingsScreen* settings_screen, const SDL
         user_data->graphics_quality = (int) round((double) adjusted_x / 730.0 * 2.0);
         const float slider_x = 730.0f * ((float) user_data->graphics_quality / 2.0f);
         settings_screen->graphics_quality_button->label->rect.x = slider_x + ((WINDOW_WIDTH - 800.0f) / 2.0f + 25.0f);
-        resetAllSettingsScreenLabelTextData(settings_screen, user_data);
+        resetSettingsScreenText(settings_screen, user_data);
     }
 
     if (settings_screen->sensitivity_button->is_selected) {
@@ -366,7 +371,7 @@ void settingsScreenMouseDragged(const SettingsScreen* settings_screen, const SDL
         user_data->sensitivity = (int) (adjusted_x / 730.0f * 100.0f);
         const float slider_x = 730.0f * ((float) user_data->sensitivity / 100.0f);
         settings_screen->sensitivity_button->label->rect.x = slider_x + ((WINDOW_WIDTH - 800.0f) / 2.0f + 25.0f);
-        resetAllSettingsScreenLabelTextData(settings_screen, user_data);
+        resetSettingsScreenText(settings_screen, user_data);
     }
 
     buttonMouseDragCheck(settings_screen->fullscreen_button, mouse_pos);
@@ -404,11 +409,12 @@ static bool setSettingsScreenSurfaces(const SettingsScreen* settings_screen) {
     }
     // background right
     char background_right_dir[512];
-    SDL_snprintf(background_right_dir, sizeof(background_right_dir), "%sbackground_left.png", target_dir);
+    SDL_snprintf(background_right_dir, sizeof(background_right_dir), "%sbackground_right.png", target_dir);
     settings_screen->surfaces->right_background_surface = IMG_Load(background_right_dir);
     if (!settings_screen->surfaces->right_background_surface) {
         SDL_Log("Failed to load image: %s", SDL_GetError());
         SDL_DestroySurface(settings_screen->surfaces->left_background_surface);
+        settings_screen->surfaces->left_background_surface = NULL;
         return false;
     }
     return true;
@@ -534,7 +540,7 @@ static void setAllSettingsScreenLabelTextData(const UserData* user_data, LabelTe
         vertical_text_margin, horizontal_text_margin, vertical_text_alignment, horizontal_text_alignment, text_color);
 }
 
-static void resetAllSettingsScreenLabelTextData(const SettingsScreen* settings_screen, const UserData* user_data) {
+static void resetSettingsScreenText(const SettingsScreen* settings_screen, const UserData* user_data) {
     LabelTextData settings_label_text_data;
     LabelTextData fps_label_text_data;
     LabelTextData graphics_quality_label_text_data;
@@ -545,6 +551,24 @@ static void resetAllSettingsScreenLabelTextData(const SettingsScreen* settings_s
     settings_screen->fps_label->text_data = fps_label_text_data;
     settings_screen->graphics_quality_label->text_data = graphics_quality_label_text_data;
     settings_screen->sensitivity_label->text_data = sensitivity_label_text_data;
+
+    LabelTextData text_data;
+    const float font_size = 45.0f;
+    const float line_spacing = 0.0f;
+    const float vertical_text_margin = 0.0f;
+    const float horizontal_text_margin = 0.0f;
+    const int vertical_text_alignment = ALIGN_CENTER;
+    const int horizontal_text_alignment = ALIGN_CENTER;
+    const SDL_Color text_color = {.r = 255, .g = 255, .b = 255, .a = 150};
+    const char* text;
+    if (user_data->fullscreen) {
+        text = "Fullscreen: ON";
+    } else {
+        text = "Fullscreen: OFF";
+    }
+    setLabelTextData(&text_data, text, FONT_KLARISSA, font_size, line_spacing, vertical_text_margin,
+        horizontal_text_margin, vertical_text_alignment, horizontal_text_alignment, text_color);
+    settings_screen->fullscreen_button->label->text_data = text_data;
 }
 
 static bool setSettingsScreenButtons(SettingsScreen* settings_screen, const UserData* user_data) {
@@ -588,10 +612,15 @@ static bool setSettingsScreenButtons(SettingsScreen* settings_screen, const User
     setLabelTextData(&text_data, text, FONT_KLARISSA, font_size, line_spacing, vertical_text_margin,
         horizontal_text_margin, vertical_text_alignment, horizontal_text_alignment, text_color);
     Label* fullscreen_label;
-    initLabel(&fullscreen_label,
-        (SDL_FRect) {.x = (WINDOW_WIDTH - 800.0f) / 2.0f, .y = 700.0f, .w = 800.0f, .h = 80.0f},
-        (SDL_Color) {.r = 75, .g = 50, .b = 50, .a = 150}, style_data, text_data);
-    initButton(&settings_screen->fullscreen_button, fullscreen_label, color_data);
+    if (!initLabel(&fullscreen_label,
+            (SDL_FRect) {.x = (WINDOW_WIDTH - 800.0f) / 2.0f, .y = 700.0f, .w = 800.0f, .h = 80.0f},
+            (SDL_Color) {.r = 75, .g = 50, .b = 50, .a = 150}, style_data, text_data)) {
+        return false;
+    }
+    if (!initButton(&settings_screen->fullscreen_button, fullscreen_label, color_data)) {
+        destroyLabel(&fullscreen_label);
+        return false;
+    }
 
     /*
      * back button
@@ -601,10 +630,17 @@ static bool setSettingsScreenButtons(SettingsScreen* settings_screen, const User
     setLabelTextData(&text_data, text, FONT_KLARISSA, font_size, line_spacing, vertical_text_margin,
         horizontal_text_margin, vertical_text_alignment, horizontal_text_alignment, text_color);
     Label* back_label;
-    initLabel(&back_label,
-        (SDL_FRect) {.x = (WINDOW_WIDTH - 800.0f) / 2.0f, .y = 800.0f, .w = 247, .h = 80.0f},
-        (SDL_Color) {.r = 75, .g = 50, .b = 50, .a = 150}, style_data, text_data);
-    initButton(&settings_screen->back_button, back_label, color_data);
+    if (!initLabel(&back_label,
+            (SDL_FRect) {.x = (WINDOW_WIDTH - 800.0f) / 2.0f, .y = 800.0f, .w = 247, .h = 80.0f},
+            (SDL_Color) {.r = 75, .g = 50, .b = 50, .a = 150}, style_data, text_data)) {
+        destroyButton(&settings_screen->fullscreen_button);
+        return false;
+    }
+    if (!initButton(&settings_screen->back_button, back_label, color_data)) {
+        destroyButton(&settings_screen->fullscreen_button);
+        destroyLabel(&back_label);
+        return false;
+    }
 
     /*
      * reset button
@@ -617,9 +653,13 @@ static bool setSettingsScreenButtons(SettingsScreen* settings_screen, const User
     if (!initLabel(&reset_label,
             (SDL_FRect) {.x = (WINDOW_WIDTH - 800.0f) / 2.0f + 276.0f, .y = 800.0f, .w = 247, .h = 80.0f},
             (SDL_Color) {.r = 75, .g = 50, .b = 50, .a = 150}, style_data, text_data)) {
+        destroyButton(&settings_screen->fullscreen_button);
+        destroyButton(&settings_screen->back_button);
         return false;
     }
     if (!initButton(&settings_screen->reset_button, reset_label, color_data)) {
+        destroyButton(&settings_screen->fullscreen_button);
+        destroyButton(&settings_screen->back_button);
         destroyLabel(&reset_label);
         return false;
     }
@@ -635,10 +675,14 @@ static bool setSettingsScreenButtons(SettingsScreen* settings_screen, const User
     if (!initLabel(&save_label,
             (SDL_FRect) {.x = (WINDOW_WIDTH - 800.0f) / 2.0f + 553.0f, .y = 800.0f, .w = 247, .h = 80.0f},
             (SDL_Color) {.r = 75, .g = 50, .b = 50, .a = 150}, style_data, text_data)) {
+        destroyButton(&settings_screen->fullscreen_button);
+        destroyButton(&settings_screen->back_button);
         destroyButton(&settings_screen->reset_button);
         return false;
     }
     if (!initButton(&settings_screen->save_button, save_label, color_data)) {
+        destroyButton(&settings_screen->fullscreen_button);
+        destroyButton(&settings_screen->back_button);
         destroyButton(&settings_screen->reset_button);
         destroyLabel(&save_label);
         return false;
@@ -683,11 +727,15 @@ static bool setSettingsScreenButtons(SettingsScreen* settings_screen, const User
     Label* fps_label;
     if (!initLabel(&fps_label, fps_rect, (SDL_Color) {.r = 150, .g = 150, .b = 150, .a = 255}, slider_style_data,
             text_data)) {
+        destroyButton(&settings_screen->fullscreen_button);
+        destroyButton(&settings_screen->back_button);
         destroyButton(&settings_screen->reset_button);
         destroyButton(&settings_screen->save_button);
         return false;
     }
     if (!initButton(&settings_screen->fps_button, fps_label, slider_color_data)) {
+        destroyButton(&settings_screen->fullscreen_button);
+        destroyButton(&settings_screen->back_button);
         destroyButton(&settings_screen->reset_button);
         destroyButton(&settings_screen->save_button);
         destroyLabel(&fps_label);
@@ -713,12 +761,16 @@ static bool setSettingsScreenButtons(SettingsScreen* settings_screen, const User
     Label* graphics_label;
     if (!initLabel(&graphics_label, graphics_rect,
             (SDL_Color) {.r = 150, .g = 150, .b = 150, .a = 255}, slider_style_data, text_data)) {
+        destroyButton(&settings_screen->fullscreen_button);
+        destroyButton(&settings_screen->back_button);
         destroyButton(&settings_screen->reset_button);
         destroyButton(&settings_screen->save_button);
         destroyButton(&settings_screen->fps_button);
         return false;
     }
     if (!initButton(&settings_screen->graphics_quality_button, graphics_label, slider_color_data)) {
+        destroyButton(&settings_screen->fullscreen_button);
+        destroyButton(&settings_screen->back_button);
         destroyButton(&settings_screen->reset_button);
         destroyButton(&settings_screen->save_button);
         destroyButton(&settings_screen->fps_button);
@@ -740,6 +792,8 @@ static bool setSettingsScreenButtons(SettingsScreen* settings_screen, const User
     Label* sensitivity_label;
     if (!initLabel(&sensitivity_label, sensitivity_rect,
             (SDL_Color) {.r = 150, .g = 150, .b = 150, .a = 255}, slider_style_data, text_data)) {
+        destroyButton(&settings_screen->fullscreen_button);
+        destroyButton(&settings_screen->back_button);
         destroyButton(&settings_screen->reset_button);
         destroyButton(&settings_screen->save_button);
         destroyButton(&settings_screen->fps_button);
@@ -747,6 +801,8 @@ static bool setSettingsScreenButtons(SettingsScreen* settings_screen, const User
         return false;
     }
     if (!initButton(&settings_screen->sensitivity_button, sensitivity_label, slider_color_data)) {
+        destroyButton(&settings_screen->fullscreen_button);
+        destroyButton(&settings_screen->back_button);
         destroyButton(&settings_screen->reset_button);
         destroyButton(&settings_screen->save_button);
         destroyButton(&settings_screen->fps_button);
