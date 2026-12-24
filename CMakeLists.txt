@@ -60,7 +60,11 @@ set(
 # Define Project Executable
 #-----------------------------------------------------------------------------------------------------------------------
 
-add_executable(${PROJECT_NAME} ${SOURCE_FILES})
+if(WIN32)
+    add_executable(${PROJECT_NAME} WIN32 ${SOURCE_FILES})
+else()
+    add_executable(${PROJECT_NAME} ${SOURCE_FILES})
+endif()
 
 #-----------------------------------------------------------------------------------------------------------------------
 # Link SDL3 Source Targets
