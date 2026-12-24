@@ -1,4 +1,3 @@
-#include <stdio.h>
 #include <stdint.h>
 #include <math.h>
 #include <stdlib.h>
@@ -32,7 +31,7 @@ int main(void) {
     };
     UserData* user_data;
     if (!initUserData(&user_data)) {
-        printf("Error initializing user data!\n");
+        SDL_Log("Error initializing user data");
         SDL_Quit();
         return 1;
     }
@@ -98,7 +97,7 @@ int main(void) {
 
     ScreenData* screen_data;
     if (!initScreenData(&screen_data, renderer, user_data)) {
-        printf("Error initializing screen data!\n");
+        SDL_Log("Error initializing screen data");
         destroyUserData(&user_data);
         destroyPainter();
         SDL_DestroyRenderer(renderer);
@@ -108,7 +107,7 @@ int main(void) {
     }
     GameData* game_data;
     if (!initGameData(&game_data)) {
-        printf("Error initializing game data!\n");
+        SDL_Log("Error initializing game data");
         destroyUserData(&user_data);
         destroyScreenData(&screen_data);
         destroyPainter();
@@ -154,8 +153,8 @@ int main(void) {
         if (frame_count >= 15) {
             end_time = SDL_GetPerformanceCounter();
             time_elapsed = (double) (end_time - start_time) / (double) SDL_GetPerformanceFrequency();
-            printf("\rFPS: %.2f | Cap: %d", 1.0 / time_elapsed, user_data->frame_rate_cap);
-            fflush(stdout);
+            // printf("\rFPS: %.2f | Cap: %d", 1.0 / time_elapsed, user_data->frame_rate_cap);
+            // fflush(stdout);
             frame_count = 0;
         }
     }
@@ -167,6 +166,6 @@ int main(void) {
     SDL_DestroyWindow(window);
     destroyPainter();
     SDL_Quit();
-    printf("\nProgram run successfully!\n");
+    SDL_Log("\nProgram run successfully!\n");
     return 0;
 }

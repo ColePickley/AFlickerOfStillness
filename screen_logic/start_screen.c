@@ -1,6 +1,5 @@
 #include "start_screen.h"
 
-#include <stdio.h>
 #include <stdlib.h>
 
 #include "SDL3/SDL.h"
@@ -28,9 +27,15 @@ static bool setStartScreenButtons(StartScreen* start_screen);
  */
 
 bool initStartScreen(StartScreen** start_screen) {
+    if (start_screen == NULL) {
+        SDL_Log("Failed to initialize StartScreen: StartScreen is NULL");
+        return false;
+    }
+
     *start_screen = malloc(sizeof(StartScreen));
     if (*start_screen == NULL) {
-        printf("Failed to allocate Start Screen\n");
+        SDL_Log("Failed to allocate StartScreen");
+        SDL_Log("Failed to initialize StartScreen");
         return false;
     }
 
@@ -38,7 +43,8 @@ bool initStartScreen(StartScreen** start_screen) {
     if ((*start_screen)->textures == NULL) {
         free(*start_screen);
         *start_screen = NULL;
-        printf("Failed to allocate Start Screen textures\n");
+        SDL_Log("Failed to allocate StartScreenTextures");
+        SDL_Log("Failed to initialize StartScreen");
         return false;
     }
     (*start_screen)->surfaces = malloc(sizeof(StartScreenSurfaces));
@@ -46,7 +52,8 @@ bool initStartScreen(StartScreen** start_screen) {
         free((*start_screen)->textures);
         free(*start_screen);
         *start_screen = NULL;
-        printf("Failed to allocate Start Screen surfaces\n");
+        SDL_Log("Failed to allocate StartScreenSurfaces");
+        SDL_Log("Failed to initialize StartScreen");
         return false;
     }
 
@@ -59,34 +66,19 @@ bool initStartScreen(StartScreen** start_screen) {
     (*start_screen)->surfaces->right_panel_surface = NULL;
 
     if (!setStartScreenSurfaces(*start_screen)) {
-        free((*start_screen)->textures);
-        free((*start_screen)->surfaces);
-        free(*start_screen);
-        *start_screen = NULL;
+        SDL_Log("Failed to initialize StartScreen");
+        destroyStartScreen(start_screen);
         return false;
     }
     setStartScreenRects(*start_screen);
     if (!setStartScreenLabels(*start_screen)) {
-        SDL_DestroySurface((*start_screen)->surfaces->background_surface);
-        SDL_DestroySurface((*start_screen)->surfaces->left_panel_surface);
-        SDL_DestroySurface((*start_screen)->surfaces->right_panel_surface);
-        free((*start_screen)->textures);
-        free((*start_screen)->surfaces);
-        free(*start_screen);
-        *start_screen = NULL;
+        SDL_Log("Failed to initialize StartScreen");
+        destroyStartScreen(start_screen);
         return false;
     }
     if (!setStartScreenButtons(*start_screen)) {
-        SDL_DestroySurface((*start_screen)->surfaces->background_surface);
-        SDL_DestroySurface((*start_screen)->surfaces->left_panel_surface);
-        SDL_DestroySurface((*start_screen)->surfaces->right_panel_surface);
-        destroyLabel(&(*start_screen)->game_label);
-        destroyLabel(&(*start_screen)->left_panel_label);
-        destroyLabel(&(*start_screen)->right_panel_label);
-        free((*start_screen)->textures);
-        free((*start_screen)->surfaces);
-        free(*start_screen);
-        *start_screen = NULL;
+        SDL_Log("Failed to initialize StartScreen");
+        destroyStartScreen(start_screen);
         return false;
     }
     return true;
@@ -143,13 +135,35 @@ void destroyStartScreen(StartScreen** start_screen) {
     destroyButton(&(*start_screen)->play_button);
     destroyButton(&(*start_screen)->settings_button);
     destroyButton(&(*start_screen)->exit_button);
-    SDL_DestroyTexture((*start_screen)->textures->background_texture);
-    SDL_DestroyTexture((*start_screen)->textures->left_panel_texture);
-    SDL_DestroyTexture((*start_screen)->textures->right_panel_texture);
-    free((*start_screen)->surfaces);
-    (*start_screen)->surfaces = NULL;
-    free((*start_screen)->textures);
-    (*start_screen)->textures = NULL;
+
+    if ((*start_screen)->textures != NULL) {
+        if ((*start_screen)->textures->background_texture == NULL) {
+            SDL_DestroyTexture((*start_screen)->textures->background_texture);
+        }
+        if ((*start_screen)->textures->left_panel_texture == NULL) {
+            SDL_DestroyTexture((*start_screen)->textures->left_panel_texture);
+        }
+        if ((*start_screen)->textures->right_panel_texture == NULL) {
+            SDL_DestroyTexture((*start_screen)->textures->right_panel_texture);
+        }
+        free((*start_screen)->textures);
+        (*start_screen)->textures = NULL;
+    }
+
+    if ((*start_screen)->surfaces != NULL) {
+        if ((*start_screen)->surfaces->background_surface == NULL) {
+            SDL_DestroySurface((*start_screen)->surfaces->background_surface);
+        }
+        if ((*start_screen)->surfaces->left_panel_surface == NULL) {
+            SDL_DestroySurface((*start_screen)->surfaces->left_panel_surface);
+        }
+        if ((*start_screen)->surfaces->right_panel_surface == NULL) {
+            SDL_DestroySurface((*start_screen)->surfaces->right_panel_surface);
+        }
+        free((*start_screen)->surfaces);
+        (*start_screen)->surfaces = NULL;
+    }
+
     free(*start_screen);
     *start_screen = NULL;
 }
@@ -222,6 +236,7 @@ static bool setStartScreenSurfaces(const StartScreen* start_screen) {
     const char* base_path = SDL_GetBasePath();
     if (!base_path) {
         SDL_Log("Could not determine base path: %s", SDL_GetError());
+        SDL_Log("Failed to set StartScreen Surfaces.");
         return false;
     }
     char target_dir[512];
@@ -232,6 +247,7 @@ static bool setStartScreenSurfaces(const StartScreen* start_screen) {
     start_screen->surfaces->background_surface = IMG_Load(background_dir);
     if (!start_screen->surfaces->background_surface) {
         SDL_Log("Failed to load image: %s", SDL_GetError());
+        SDL_Log("Failed to set StartScreen Surfaces.");
         return false;
     }
     // left panel
@@ -242,6 +258,7 @@ static bool setStartScreenSurfaces(const StartScreen* start_screen) {
         SDL_Log("Failed to load image: %s", SDL_GetError());
         SDL_DestroySurface(start_screen->surfaces->background_surface);
         start_screen->surfaces->background_surface = NULL;
+        SDL_Log("Failed to set StartScreen Surfaces.");
         return false;
     }
     // right panel
@@ -254,6 +271,7 @@ static bool setStartScreenSurfaces(const StartScreen* start_screen) {
         start_screen->surfaces->background_surface = NULL;
         SDL_DestroySurface(start_screen->surfaces->left_panel_surface);
         start_screen->surfaces->left_panel_surface = NULL;
+        SDL_Log("Failed to set StartScreen Surfaces.");
         return false;
     }
     return true;
@@ -300,10 +318,12 @@ static bool setStartScreenLabels(StartScreen* start_screen) {
     setDefaultLabelTextData(&text_data);
     if (!initLabel(&start_screen->left_panel_label, left_label_rect, (SDL_Color) {.r = 255, .g = 255, .b = 255, .a = 0},
             style_data, text_data)) {
+        SDL_Log("Failed to set StartScreen Labels.");
         return false;
     }
     if (!initLabel(&start_screen->right_panel_label, right_label_rect,
             (SDL_Color) {.r = 255, .g = 255, .b = 255, .a = 0}, style_data, text_data)) {
+        SDL_Log("Failed to set StartScreen Labels.");
         destroyLabel(&start_screen->left_panel_label);
         return false;
     }
@@ -336,6 +356,7 @@ static bool setStartScreenLabels(StartScreen* start_screen) {
     };
     if (!initLabel(&start_screen->game_label, rect, (SDL_Color) {.r = 75, .g = 50, .b = 50, .a = 100},
             game_label_style_data, game_label_text_data)) {
+        SDL_Log("Failed to set StartScreen Labels.");
         destroyLabel(&start_screen->left_panel_label);
         destroyLabel(&start_screen->right_panel_label);
         return false;
@@ -379,9 +400,11 @@ static bool setStartScreenButtons(StartScreen* start_screen) {
     Label* play_label = NULL;
     if (!initLabel(&play_label, (SDL_FRect) {.x = x, .y = y, .w = width, .h = height}, fill_color, style_data,
             play_label_text_data)) {
+        SDL_Log("Failed to set StartScreen Buttons.");
         return false;
     }
     if (!initButton(&start_screen->play_button, play_label, color_data)) {
+        SDL_Log("Failed to set StartScreen Buttons.");
         destroyLabel(&play_label);
         return false;
     }
@@ -393,10 +416,12 @@ static bool setStartScreenButtons(StartScreen* start_screen) {
     Label* settings_label = NULL;
     if (!initLabel(&settings_label, (SDL_FRect) {.x = x, .y = y + height + spacing, .w = width, .h = height},
             fill_color, style_data, settings_label_text_data)) {
+        SDL_Log("Failed to set StartScreen Buttons.");
         destroyButton(&start_screen->play_button);
         return false;
     }
     if (!initButton(&start_screen->settings_button, settings_label, color_data)) {
+        SDL_Log("Failed to set StartScreen Buttons.");
         destroyButton(&start_screen->play_button);
         destroyLabel(&settings_label);
         return false;
@@ -409,11 +434,13 @@ static bool setStartScreenButtons(StartScreen* start_screen) {
     Label* exit_label = NULL;
     if (!initLabel(&exit_label, (SDL_FRect) {.x = x, .y = y + (height + spacing) * 2, .w = width, .h = height},
             fill_color, style_data, exit_label_text_data)) {
+        SDL_Log("Failed to set StartScreen Buttons.");
         destroyButton(&start_screen->play_button);
         destroyButton(&start_screen->settings_button);
         return false;
     }
     if (!initButton(&start_screen->exit_button, exit_label, color_data)) {
+        SDL_Log("Failed to set StartScreen Buttons.");
         destroyButton(&start_screen->play_button);
         destroyButton(&start_screen->settings_button);
         destroyLabel(&exit_label);

@@ -1,6 +1,5 @@
 #include "save_handling.h"
 
-#include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
 
@@ -22,25 +21,29 @@ static void setNewSaveText(char* save_text, size_t save_text_size);
  *----------------------------------------------------------------------------------------------------------------------
  */
 
-bool loadSave(GameData* game_data) {
-    const char* base_path = SDL_GetBasePath();
+bool loadSave(GameData *game_data) {
+    if (game_data == NULL) {
+        return false;
+    }
+
+    const char *base_path = SDL_GetBasePath();
     if (!base_path) {
         SDL_Log("Could not determine base path: %s", SDL_GetError());
         return false;
     }
-    char file_path[21] = "user_data/saves/save";
-    char file_type[5] = ".csv";
+
     char full_path[512] = {'\0'};
-    snprintf(full_path, sizeof(full_path), "%s%s%d%s", base_path, file_path, game_data->save_index, file_type);
+    SDL_snprintf(full_path, sizeof(full_path), "%suser_data/saves/save%d.csv", base_path, game_data->save_index);
     normalizePath(full_path);
-    FILE* file = fopen(full_path, "r");
-    if (file == NULL) {
-        printf("Path: %s | ", full_path);
-        perror("Error loading save file");
+
+    size_t file_size = 0;
+    char *file_data = (char *)SDL_LoadFile(full_path, &file_size);
+    if (file_data == NULL) {
+        SDL_Log("Error loading save file\nPath: %s | %s", full_path, SDL_GetError());
         return false;
     }
 
-    // clear variables that will be reset
+    // Clear variables that will be reset
     for (int i = 0; i < MAX_MAP_SIZE; i++) {
         for (int j = 0; j < MAX_MAP_SIZE; j++) {
             game_data->map_grid[i][j] = 0;
@@ -52,15 +55,31 @@ bool loadSave(GameData* game_data) {
     }
     game_data->num_entities = 0;
 
-    char line[500];
     int file_section = 0;
     int line_num = 0;
-    while (fgets(line, sizeof(line), file) != NULL) {
-        line[strcspn(line, "\r\n")] = '\0';
+    char *line = file_data;
+
+    while (line != NULL && *line != '\0') {
+        char *next_line = SDL_strchr(line, '\n');
+        if (next_line != NULL) {
+            if (next_line > line && *(next_line - 1) == '\r') {
+                *(next_line - 1) = '\0';
+            }
+            *next_line = '\0';
+            next_line++;
+        } else {
+            size_t len = SDL_strlen(line);
+            if (len > 0 && line[len - 1] == '\r') {
+                line[len - 1] = '\0';
+            }
+        }
+
         if (line_num < 4) {
             line_num++;
+            line = next_line;
             continue;
         }
+
         switch (file_section) {
             case FILE_SECTION_SAVE_MAP_GRID:
                 setSaveMapGrid(game_data, line, line_num, &file_section);
@@ -77,142 +96,223 @@ bool loadSave(GameData* game_data) {
             default:
                 break;
         }
+
         line_num++;
+        line = next_line;
     }
-    fclose(file);
+    SDL_free(file_data);
     return true;
 }
 
 int getLevelIndex(const uint8_t save_index) {
-    const char* base_path = SDL_GetBasePath();
+    const char *base_path = SDL_GetBasePath();
     if (!base_path) {
         SDL_Log("Could not determine base path: %s", SDL_GetError());
         return 0;
     }
-    char file_path[21] = "user_data/saves/save";
-    char file_type[5] = ".csv";
+
     char full_path[512] = {'\0'};
-    snprintf(full_path, sizeof(full_path), "%s%s%d%s", base_path, file_path, save_index, file_type);
+    SDL_snprintf(full_path, sizeof(full_path), "%suser_data/saves/save%u.csv", base_path, (unsigned int)save_index);
     normalizePath(full_path);
-    FILE* file = fopen(full_path, "r");
-    if (file == NULL) {
-        printf("Path: %s | ", full_path);
-        perror("Error opening save file");
+
+    size_t file_size = 0;
+    char *file_data = (char *)SDL_LoadFile(full_path, &file_size);
+    if (file_data == NULL) {
+        SDL_Log("Path: %s | Error opening save file: %s", full_path, SDL_GetError());
         return 0;
     }
-    char line[500];
-    if (fgets(line, sizeof(line), file) == NULL) {
+
+    if (*file_data == '\0') {
+        SDL_free(file_data);
         return 0;
     }
-    line[strcspn(line, "\r\n")] = '\0';
-    const char* token = strtok(line, ",");
-    char* end_token;
-    const int level_index = (int) strtol(token, &end_token, 10);
-    fclose(file);
-    if (end_token == line || *end_token != '\0' || level_index < 0) return -1;
-    return level_index;
+
+    // Isolate the first line
+    char *next_line = SDL_strchr(file_data, '\n');
+    if (next_line != NULL) {
+        if (next_line > file_data && *(next_line - 1) == '\r') {
+            *(next_line - 1) = '\0';
+        }
+        *next_line = '\0';
+    } else {
+        size_t len = SDL_strlen(file_data);
+        if (len > 0 && file_data[len - 1] == '\r') {
+            file_data[len - 1] = '\0';
+        }
+    }
+
+    char *saveptr = NULL;
+    const char *token = SDL_strtok_r(file_data, ",", &saveptr);
+    if (token == NULL) {
+        SDL_free(file_data);
+        return -1;
+    }
+
+    char *end_token = NULL;
+    const long level_as_long = SDL_strtol(token, &end_token, 10);
+    const bool valid = (end_token != token && *end_token == '\0' &&
+                        level_as_long >= 0 && level_as_long <= INT_MAX);
+
+    SDL_free(file_data);
+    return valid ? (int)level_as_long : -1;
 }
 
-void setSaveText(char* save_text, const size_t save_text_size, const uint8_t save_index) {
-    const char* base_path = SDL_GetBasePath();
+void setSaveText(char *save_text, const size_t save_text_size, const uint8_t save_index) {
+    if (save_text == NULL || save_text_size == 0) {
+        return;
+    }
+
+    const char *base_path = SDL_GetBasePath();
     if (!base_path) {
         SDL_Log("Could not determine base path: %s", SDL_GetError());
         return;
     }
-    char file_path[21] = "user_data/saves/save";
-    char file_type[5] = ".csv";
+
     char full_path[512] = {'\0'};
-    snprintf(full_path, sizeof(full_path), "%s%s%d%s", base_path, file_path, save_index, file_type);
+    SDL_snprintf(full_path, sizeof(full_path), "%suser_data/saves/save%u.csv", base_path,
+        (unsigned int)save_index);
     normalizePath(full_path);
-    FILE* file = fopen(full_path, "r");
-    if (file == NULL) {
-        const char* new_save_text = "EMPTY";
-        snprintf(save_text, save_text_size, "%s", new_save_text);
+
+    size_t file_size = 0;
+    char *file_data = (char *)SDL_LoadFile(full_path, &file_size);
+    if (file_data == NULL) {
+        SDL_snprintf(save_text, save_text_size, "EMPTY");
         return;
     }
-    char line[500];
-    fgets(line, sizeof(line), file);
-    fgets(line, sizeof(line), file);
-    if (fgets(line, sizeof(line), file) == NULL) {
+
+    // Advance to the 3rd line (index 2, matching the 3rd fgets() call)
+    char *line = file_data;
+    for (int i = 0; i < 2; i++) {
+        char *next_line = SDL_strchr(line, '\n');
+        if (next_line == NULL) {
+            SDL_free(file_data);
+            return;
+        }
+        line = next_line + 1;
+    }
+
+    if (*line == '\0') {
+        SDL_free(file_data);
         return;
     }
-    line[strcspn(line, "\r\n")] = '\0';
-    const char* token = strtok(line, ",");
-    snprintf(save_text, save_text_size, "%s", token);
-    fclose(file);
+
+    // Isolate the 3rd line and strip trailing '\r' or '\n'
+    char *end_of_line = SDL_strchr(line, '\n');
+    if (end_of_line != NULL) {
+        if (end_of_line > line && *(end_of_line - 1) == '\r') {
+            *(end_of_line - 1) = '\0';
+        }
+        *end_of_line = '\0';
+    } else {
+        size_t len = SDL_strlen(line);
+        if (len > 0 && line[len - 1] == '\r') {
+            line[len - 1] = '\0';
+        }
+    }
+
+    char *saveptr = NULL;
+    const char *token = SDL_strtok_r(line, ",", &saveptr);
+    if (token != NULL) {
+        SDL_snprintf(save_text, save_text_size, "%s", token);
+    }
+
+    SDL_free(file_data);
 }
 
-void writeSave(const GameData* game_data) {
-    const char* base_path = SDL_GetBasePath();
+void writeSave(const GameData *game_data) {
+    if (game_data == NULL) {
+        return;
+    }
+
+    const char *base_path = SDL_GetBasePath();
     if (!base_path) {
         SDL_Log("Could not determine base path: %s", SDL_GetError());
         return;
     }
-    char file_path[21] = "user_data/saves/save";
-    char file_type[5] = ".csv";
+
     char full_path[512] = {'\0'};
-    snprintf(full_path, sizeof(full_path), "%s%s%d%s", base_path, file_path, game_data->save_index, file_type);
+    SDL_snprintf(full_path, sizeof(full_path), "%suser_data/saves/save%d.csv", base_path, game_data->save_index);
     normalizePath(full_path);
-    FILE* file = fopen(full_path, "w");
+
+    SDL_IOStream *file = SDL_IOFromFile(full_path, "w");
     if (file == NULL) {
-        perror("Error writing to save file");
+        SDL_Log("Error writing to save file '%s': %s", full_path, SDL_GetError());
         return;
     }
-    fprintf(file, "%d\n\"\"\n", game_data->level_index);
+
+    SDL_IOprintf(file, "%d\n\"\"\n", game_data->level_index);
+
     char save_text[100];
     setNewSaveText(save_text, sizeof(save_text));
-    fprintf(file, "%s\n\"\"\n", save_text);
+    SDL_IOprintf(file, "%s\n\"\"\n", save_text);
+
     for (int row = 0; row < game_data->num_map_rows; row++) {
         for (int col = 0; col < game_data->num_map_cols; col++) {
-            fprintf(file, "%d", game_data->map_grid[row][col]);
+            SDL_IOprintf(file, "%d", game_data->map_grid[row][col]);
             if (col < game_data->num_map_cols - 1) {
-                fprintf(file, ",");
+                SDL_IOprintf(file, ",");
             }
         }
-        fprintf(file, "\n");
+        SDL_IOprintf(file, "\n");
     }
-    fprintf(file, "\"\"\n%d\n\"\"\n", game_data->num_hit_checkpoints);
+
+    SDL_IOprintf(file, "\"\"\n%d\n\"\"\n", game_data->num_hit_checkpoints);
+
     for (int i = 0; i < game_data->num_entities; i++) {
         if (game_data->entities[i] == NULL) {
-            perror("entity is null");
+            SDL_Log("Error in writeSave: entity at index %d is NULL", i);
+            SDL_CloseIO(file);
+            return;
         }
-        const Entity* entity = game_data->entities[i];
-        fprintf(file, "%lf,%lf,%d,%d,%d,%d,%d,%d\n", entity->x, entity->y, entity->texture_id, entity->health,
-            entity->melee_cool_down, entity->projectile_cool_down, entity->ammo_count, entity->mag_count);
+        const Entity *entity = game_data->entities[i];
+        SDL_IOprintf(file, "%lf,%lf,%d,%d,%d,%d,%d,%d\n",
+                     entity->x, entity->y, entity->texture_id, entity->health,
+                     entity->melee_cool_down, entity->projectile_cool_down,
+                     entity->ammo_count, entity->mag_count);
     }
+
     if (game_data->player == NULL) {
-        perror("player is null");
+        SDL_Log("Error in writeSave: player is NULL");
+        SDL_CloseIO(file);
+        return;
     }
-    fprintf(file, "\"\"\n%lf,%lf,%lf,%d,", game_data->player->x, game_data->player->y,
-        game_data->player->rotation, game_data->player->health);
+
+    SDL_IOprintf(file, "\"\"\n%lf,%lf,%lf,%d,",
+                 game_data->player->x, game_data->player->y,
+                 game_data->player->rotation, game_data->player->health);
+
     if (game_data->player->primary_weapon != NULL) {
-        fprintf(file, "%d,%d,%d,", game_data->player->primary_weapon->weapon_id,
-        game_data->player->primary_weapon->ammo_count, game_data->player->primary_weapon->mag_count);
+        SDL_IOprintf(file, "%d,%d,%d,",
+                     game_data->player->primary_weapon->weapon_id,
+                     game_data->player->primary_weapon->ammo_count,
+                     game_data->player->primary_weapon->mag_count);
     } else {
-        fprintf(file, "%d,%d,%d,", -1, -1, -1);
+        SDL_IOprintf(file, "%d,%d,%d,", -1, -1, -1);
     }
+
     if (game_data->player->secondary_weapon != NULL) {
-        fprintf(file, "%d", game_data->player->secondary_weapon->weapon_id);
+        SDL_IOprintf(file, "%d", game_data->player->secondary_weapon->weapon_id);
     } else {
-        fprintf(file, "%d", -1);
+        SDL_IOprintf(file, "%d", -1);
     }
-    fclose(file);
+
+    SDL_CloseIO(file);
 }
 
 void deleteSave(const uint8_t save_index) {
-    const char* base_path = SDL_GetBasePath();
+    const char *base_path = SDL_GetBasePath();
     if (!base_path) {
         SDL_Log("Could not determine base path: %s", SDL_GetError());
         return;
     }
-    char file_path[21] = "user_data/saves/save";
-    char file_type[5] = ".csv";
+
     char full_path[512] = {'\0'};
-    snprintf(full_path, sizeof(full_path), "%s%s%d%s", base_path, file_path, save_index, file_type);
+    SDL_snprintf(full_path, sizeof(full_path), "%suser_data/saves/save%u.csv", base_path,
+        (unsigned int)save_index);
     normalizePath(full_path);
-    if (remove(full_path) != 0) {
-        printf("Path: %s | ", full_path);
-        printf("Error clearing save %d.\n", save_index);
+
+    if (!SDL_RemovePath(full_path)) {
+        SDL_Log("Error clearing save %u.\nPath: %s | %s", (unsigned int)save_index, full_path, SDL_GetError());
     }
 }
 
@@ -333,7 +433,7 @@ static void setSavePlayer(GameData* game_data, char line[500], int* file_section
     if (game_data->player == NULL) {
         initPlayer(&game_data->player);
         if (game_data->player == NULL) {
-            printf("Failed to allocate player.\n");
+            SDL_Log("Failed to allocate player.");
         }
     }
     //weapon info
@@ -394,5 +494,5 @@ static void setNewSaveText(char* save_text, const size_t save_text_size) {
     const int day = local_time->tm_mday;
     const int hour = local_time->tm_hour;
     const int min = local_time->tm_min;
-    snprintf(save_text, save_text_size, "%04d-%02d-%02d %02d:%02d", year, month, day, hour, min);
+    SDL_snprintf(save_text, save_text_size, "%04d-%02d-%02d %02d:%02d", year, month, day, hour, min);
 }

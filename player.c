@@ -1,8 +1,8 @@
 #include "player.h"
 
-#include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
+#include <SDL3/SDL.h>
 #include <SDL3/SDL_timer.h>
 #include "functions.h"
 
@@ -22,7 +22,7 @@ bool initKey(Key** key, const int entity_id, const int chunk) {
     if (key == NULL) return false;
     *key = malloc(sizeof(Key));
     if (*key == NULL) {
-        perror("Failed to allocate key.\n");
+        SDL_Log("Failed to allocate key.");
         return false;
     }
     (*key)->entity_id = entity_id;
@@ -40,7 +40,7 @@ bool initPlayer(Player** player) {
     if (player == NULL) return false;
     *player = malloc(sizeof(Player));
     if (*player == NULL) {
-        perror("Failed to allocate player.\n");
+        SDL_Log("Failed to allocate player.");
         return false;
     }
     (*player)->w_pressed = false;

@@ -1,7 +1,6 @@
 #include "checkpoints.h"
 
 #include <string.h>
-#include <stdio.h>
 #include <stdlib.h>
 #include "constants.h"
 #include "painting_logic/painter.h"
@@ -27,7 +26,7 @@ bool initCheckpointPage(CheckpointPage** checkpoint_page, Label* page_labels[MAX
     if (checkpoint_page == NULL) return false;
     *checkpoint_page = malloc(sizeof(CheckpointPage));
     if (*checkpoint_page == NULL) {
-        printf("Failed to allocate CheckpointPage.\n");
+        SDL_Log("Failed to allocate CheckpointPage.");
         return false;
     }
 
@@ -41,7 +40,7 @@ bool initCheckpointPage(CheckpointPage** checkpoint_page, Label* page_labels[MAX
 
 void destroyCheckpointPage(CheckpointPage** checkpoint_page) {
     if (checkpoint_page == NULL || *checkpoint_page == NULL) {
-        printf("Failed to destroy CheckpointPage. CheckpointPage is NULL\n");
+        SDL_Log("Failed to destroy CheckpointPage. CheckpointPage is NULL");
         return;
     }
     for (int i = 0; i < MAX_NUM_PAGE_LABELS; i++) {
@@ -59,7 +58,7 @@ bool initCheckpoint(Checkpoint** checkpoint, const int x, const int y, Checkpoin
     }
     *checkpoint = malloc(sizeof(Checkpoint));
     if (*checkpoint == NULL) {
-        printf("Failed to allocate Checkpoint.\n");
+        SDL_Log("Failed to allocate Checkpoint.");
         return false;
     }
     (*checkpoint)->x = x;
@@ -72,7 +71,7 @@ bool initCheckpoint(Checkpoint** checkpoint, const int x, const int y, Checkpoin
 
 void destroyCheckpoint(Checkpoint** checkpoint) {
     if (checkpoint == NULL || *checkpoint == NULL) {
-        printf("Failed to destroy Checkpoint: Checkpoint is NULL\n");
+        SDL_Log("Failed to destroy Checkpoint: Checkpoint is NULL");
         return;
     }
     CheckpointPage* current_page = (*checkpoint)->start_page;
@@ -87,12 +86,12 @@ void destroyCheckpoint(Checkpoint** checkpoint) {
 
 bool initCheckpointQueue(CheckpointQueue** checkpoint_queue) {
     if (checkpoint_queue == NULL) {
-        printf("Failed to initialize CheckpointQueue: Invalid Pointer\n");
+        SDL_Log("Failed to initialize CheckpointQueue: Invalid Pointer");
         return false;
     }
     *checkpoint_queue = malloc(sizeof(CheckpointQueue));
     if (*checkpoint_queue == NULL) {
-        printf("Failed to allocate CheckpointQueue.\n");
+        SDL_Log("Failed to allocate CheckpointQueue.");
         return false;
     }
     (*checkpoint_queue)->front = NULL;
@@ -103,7 +102,7 @@ bool initCheckpointQueue(CheckpointQueue** checkpoint_queue) {
 
 void destroyCheckpointQueue(CheckpointQueue** checkpoint_queue) {
     if (checkpoint_queue == NULL || *checkpoint_queue == NULL) {
-        printf("Failed to destroy CheckpointQueue: CheckpointQueue is NULL\n");
+        SDL_Log("Failed to destroy CheckpointQueue: CheckpointQueue is NULL");
         return;
     }
     while (!isEmptyCheckpointQueue(*checkpoint_queue)) {
@@ -116,20 +115,20 @@ void destroyCheckpointQueue(CheckpointQueue** checkpoint_queue) {
 
 bool enqueueCheckpoint(CheckpointQueue* queue, Checkpoint* checkpoint) {
     if (queue == NULL) {
-        printf("Failed to enqueue Checkpoint: CheckpointQueue is NULL \n");
+        SDL_Log("Failed to enqueue Checkpoint: CheckpointQueue is NULL");
         return false;
     }
     if (checkpoint == NULL) {
-        printf("Failed to enqueue Checkpoint: Checkpoint is NULL \n");
+        SDL_Log("Failed to enqueue Checkpoint: Checkpoint is NULL");
         return false;
     }
     if (queue->num_checkpoints >= MAX_NUM_CHECKPOINTS) {
-        printf("Failed to enqueue Checkpoint. CheckpointQueue is full.\n");
+        SDL_Log("Failed to enqueue Checkpoint. CheckpointQueue is full");
         return false;
     }
     CheckpointQueueNode* new_node = malloc(sizeof(CheckpointQueueNode));
     if (new_node == NULL) {
-        printf("Failed to allocate CheckpointQueueNode.\n");
+        SDL_Log("Failed to allocate CheckpointQueueNode.");
         return false;
     }
     new_node->checkpoint = checkpoint;
@@ -147,11 +146,11 @@ bool enqueueCheckpoint(CheckpointQueue* queue, Checkpoint* checkpoint) {
 
 Checkpoint* dequeueCheckpoint(CheckpointQueue* queue) {
     if (queue == NULL) {
-        printf("Failed to dequeue Checkpoint: CheckpointQueue is NULL \n");
+        SDL_Log("Failed to dequeue Checkpoint: CheckpointQueue is NULL");
         return NULL;
     }
     if (isEmptyCheckpointQueue(queue)) {
-        printf("Failed to dequeue Checkpoint. CheckpointQueue is empty.\n");
+        SDL_Log("Failed to dequeue Checkpoint: CheckpointQueue is empty");
         return NULL;
     }
     CheckpointQueueNode* temp_node = queue->front;
@@ -167,7 +166,7 @@ Checkpoint* dequeueCheckpoint(CheckpointQueue* queue) {
 
 Checkpoint* peekCheckpoint(const CheckpointQueue* queue) {
     if (queue == NULL) {
-        printf("Failed to peek Checkpoint: CheckpointQueue is NULL \n");
+        SDL_Log("Failed to peek Checkpoint: CheckpointQueue is NULL");
         return NULL;
     }
     if (isEmptyCheckpointQueue(queue)) {

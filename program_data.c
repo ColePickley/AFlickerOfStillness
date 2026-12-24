@@ -1,6 +1,5 @@
 #include "program_data.h"
 
-#include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
 #include "functions.h"
@@ -8,7 +7,7 @@
 bool initGameData(GameData** game_data) {
     *game_data = malloc(sizeof(GameData));
     if (*game_data == NULL) {
-        printf("Failed to allocate game data.\n");
+        SDL_Log("Failed to allocate game data.");
         return false;
     }
     (*game_data)->level_index = 0;
@@ -31,7 +30,7 @@ bool initGameData(GameData** game_data) {
     }
     (*game_data)->checkpoint_queue = NULL;
     if (!initCheckpointQueue(&(*game_data)->checkpoint_queue)) {
-        printf("Failed to initialize GameData: CheckpointQueue initialization failed\n");
+        SDL_Log("Failed to initialize GameData: CheckpointQueue initialization failed");
         free(*game_data);
         *game_data = NULL;
         return false;
@@ -67,7 +66,7 @@ void destroyGameData(GameData** game_data) {
 bool initUserData(UserData** user_data) {
     *user_data = malloc(sizeof(UserData));
     if (*user_data == NULL) {
-        printf("Failed to allocate user data.\n");
+        SDL_Log("Failed to allocate user data.");
         return false;
     }
     (*user_data)->frame_rate_cap = 60;
@@ -92,11 +91,11 @@ void destroyUserData(UserData** user_data) {
 
 bool addEntity(GameData* game_data, Entity* entity) {
     if (game_data == NULL || entity == NULL) {
-        printf("Error adding entity: Entity is NULL.\n");
+        SDL_Log("Error adding entity: Entity is NULL.");
         return false;
     }
     if (game_data->num_entities >= MAX_NUM_ENTITIES) {
-        printf("Error adding entity: Entity array is full.\n");
+        SDL_Log("Error adding entity: Entity array is full.");
         return false;
     }
     game_data->num_entities++;
@@ -157,7 +156,7 @@ bool collectWeapon(GameData* game_data, const int entity_index) {
     Weapon* new_weapon;
     if (!initWeapon(&new_weapon, pickup_entity->weapon_index, pickup_entity->texture_id,
             pickup_entity->mag_count, pickup_entity->ammo_count)) {
-        printf("Failed to collect weapon entity: Weapon initialization failed.\n");
+        SDL_Log("Failed to collect weapon entity: Weapon initialization failed.");
         return false;
     }
     Weapon* old_weapon;
@@ -171,7 +170,7 @@ bool collectWeapon(GameData* game_data, const int entity_index) {
     if (old_weapon != NULL) {
         Entity* new_entity;
         if (!initDefaultEntity(&new_entity, old_weapon->entity_id, pickup_entity->x, pickup_entity->y)) {
-            printf("Failed to collect weapon entity: Dropped Entity initialization failed.\n");
+            SDL_Log("Failed to collect weapon entity: Dropped Entity initialization failed.");
             destroyWeapon(&new_weapon);
             if (isPrimaryWeapon(old_weapon)) {
                 game_data->player->primary_weapon = old_weapon;

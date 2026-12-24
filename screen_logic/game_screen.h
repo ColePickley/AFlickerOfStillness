@@ -13,6 +13,10 @@
 #define SPRINTING_VIEW_BOB_SPEED 0.15f
 
 typedef struct {
+    SDL_Color texture[TEXTURE_RESOLUTION][TEXTURE_RESOLUTION];
+}ColorTexture;
+
+typedef struct {
     bool bob_down;
     uint64_t last_paint_time;
     int num_map_textures;
@@ -20,6 +24,7 @@ typedef struct {
     float view_bob_state;
     SDL_Surface* map_surfaces[MAX_NUM_MAP_TEXTURES];
     SDL_Texture* map_textures[MAX_NUM_MAP_TEXTURES];
+    ColorTexture* map_color_textures[MAX_NUM_MAP_TEXTURES];
     SDL_Surface* entity_surfaces[MAX_NUM_ENTITY_TEXTURES];
     SDL_Texture* entity_textures[MAX_NUM_ENTITY_TEXTURES];
     SDL_Surface* sky_surface;

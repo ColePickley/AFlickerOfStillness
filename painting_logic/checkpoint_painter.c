@@ -1,17 +1,36 @@
 #include "checkpoint_painter.h"
 
-#include <stdio.h>
 #include <stdlib.h>
 
 #include "../constants.h"
 #include "button.h"
 
+/*
+ *----------------------------------------------------------------------------------------------------------------------
+ * Static Helper Function Declarations
+ *----------------------------------------------------------------------------------------------------------------------
+ */
+
+static bool setCheckpointPainterLabels(CheckpointPainter* checkpoint_painter);
+
+static bool setCheckpointPainterButtons(CheckpointPainter* checkpoint_painter);
+
+/*
+ *----------------------------------------------------------------------------------------------------------------------
+ * Function Implementations
+ *----------------------------------------------------------------------------------------------------------------------
+ */
+
 bool initCheckpointPainter(CheckpointPainter** checkpoint_painter) {
-    if (checkpoint_painter == NULL) return false;
+    if (checkpoint_painter == NULL) {
+        SDL_Log("Failed to initialize CheckpointPainter: CheckpointPainter is NULL");
+        return false;
+    }
 
     *checkpoint_painter = malloc(sizeof(CheckpointPainter));
     if (*checkpoint_painter == NULL) {
-        printf("Failed to allocate CheckpointPainter.\n");
+        SDL_Log("Failed to allocate CheckpointPainter.");
+        SDL_Log("Failed to initialize CheckpointPainter.");
         return false;
     }
 
@@ -20,130 +39,18 @@ bool initCheckpointPainter(CheckpointPainter** checkpoint_painter) {
     (*checkpoint_painter)->next_button = NULL;
     (*checkpoint_painter)->done_button = NULL;
 
-    const SDL_FRect page_rect = {
-        .x = CHECKPOINT_PAGE_X,
-        .y = CHECKPOINT_PAGE_Y,
-        .w = CHECKPOINT_PAGE_WIDTH,
-        .h = CHECKPOINT_PAGE_HEIGHT
-    };
-    const LabelStyleData page_style_data = {
-        .border_thickness = 2.0f,
-        .bevel_radius = 10.0f,
-        .border_color = (SDL_Color) {.r = 255, .g = 255, .b = 255, .a = 255}
-    };
-    LabelTextData page_text_data;
-    setDefaultLabelTextData(&page_text_data);
-    if (!initLabel(&(*checkpoint_painter)->page_label, page_rect, (SDL_Color) {.r = 0, .g = 0, .b = 0, .a = 100},
-            page_style_data, page_text_data)) {
-        printf("Failed to initialize CheckpointPainter.\n");
-        free(*checkpoint_painter);
-        *checkpoint_painter = NULL;
+    if (!setCheckpointPainterLabels(*checkpoint_painter)) {
+        SDL_Log("Failed to initialize CheckpointPainter.");
+        destroyCheckpointPainter(checkpoint_painter);
         return false;
     }
 
-    const LabelStyleData style_data = {
-        .bevel_radius = 10.0f,
-        .border_thickness = 2.0f,
-        .border_color = (SDL_Color) {.r = 255, .g = 255, .b = 255, .a = 255}
-    };
-    const ButtonColorData color_data = {
-        .boarder_click_color = (SDL_Color) {.r = 150, .g = 0, .b = 0, .a = 255},
-        .boarder_idle_color = (SDL_Color) {.r = 255, .g = 255, .b = 255, .a = 255},
-        .fill_click_color = (SDL_Color) {.r = 0, .g = 0, .b = 0, .a = 100},
-        .fill_idle_color = (SDL_Color) {.r = 0, .g = 0, .b = 0, .a = 100},
-        .text_click_color = (SDL_Color) {.r = 150, .g = 0, .b = 0, .a = 255},
-        .text_idle_color = (SDL_Color) {.r = 255, .g = 255, .b = 255, .a = 255}
-    };
-
-    const SDL_FRect back_rect = {
-        .x = CHECKPOINT_PAGE_X + 20.0f,
-        .y = CHECKPOINT_PAGE_Y + CHECKPOINT_PAGE_HEIGHT - 70.0f,
-        .w = 150.0f,
-        .h = 50.0f
-    };
-    LabelTextData back_text_data;
-    setLabelTextData(&back_text_data, "Back", FONT_PIXELOID, 30.0f, 0.0f,
-        0.0f,0.0f, ALIGN_CENTER, ALIGN_CENTER,
-        (SDL_Color) {.r = 255, .g = 255, .b = 255, .a = 255});
-    Label* back_label;
-    if (!initLabel(&back_label, back_rect, (SDL_Color) {.r = 0, .g = 0, .b = 0, .a = 100}, style_data,
-    back_text_data)) {
-        printf("Failed to initialize CheckpointPainter.\n");
-        destroyLabel(&(*checkpoint_painter)->page_label);
-        free(*checkpoint_painter);
-        *checkpoint_painter = NULL;
-        return false;
-    }
-    if (!initButton(&(*checkpoint_painter)->back_button, back_label, color_data)) {
-        printf("Failed to initialize CheckpointPainter.\n");
-        destroyLabel(&(*checkpoint_painter)->page_label);
-        destroyLabel(&back_label);
-        free(*checkpoint_painter);
-        *checkpoint_painter = NULL;
+    if (!setCheckpointPainterButtons(*checkpoint_painter)) {
+        SDL_Log("Failed to initialize CheckpointPainter.");
+        destroyCheckpointPainter(checkpoint_painter);
         return false;
     }
 
-    const SDL_FRect next_rect = {
-        .x = CHECKPOINT_PAGE_X + CHECKPOINT_PAGE_WIDTH - 170.0f,
-        .y = CHECKPOINT_PAGE_Y + CHECKPOINT_PAGE_HEIGHT - 70.0f,
-        .w = 150.0f,
-        .h = 50.0f
-    };
-    LabelTextData next_text_data;
-    setLabelTextData(&next_text_data, "Next", FONT_PIXELOID, 30.0f, 0.0f,
-        0.0f,0.0f, ALIGN_CENTER, ALIGN_CENTER,
-        (SDL_Color) {.r = 255, .g = 255, .b = 255, .a = 255});
-    Label* next_label;
-    if (!initLabel(&next_label, next_rect, (SDL_Color) {.r = 0, .g = 0, .b = 0, .a = 100}, style_data,
-            next_text_data)) {
-        printf("Failed to initialize CheckpointPainter.\n");
-        destroyLabel(&(*checkpoint_painter)->page_label);
-        destroyButton(&(*checkpoint_painter)->back_button);
-        free(*checkpoint_painter);
-        *checkpoint_painter = NULL;
-        return false;
-    }
-    if (!initButton(&(*checkpoint_painter)->next_button, next_label, color_data)) {
-        printf("Failed to initialize CheckpointPainter.\n");
-        destroyLabel(&(*checkpoint_painter)->page_label);
-        destroyButton(&(*checkpoint_painter)->back_button);
-        destroyLabel(&next_label);
-        free(*checkpoint_painter);
-        *checkpoint_painter = NULL;
-        return false;
-    }
-
-    const SDL_FRect done_rect = {
-        .x = CHECKPOINT_PAGE_X + CHECKPOINT_PAGE_WIDTH - 170.0f,
-        .y = CHECKPOINT_PAGE_Y + CHECKPOINT_PAGE_HEIGHT - 70.0f,
-        .w = 150.0f,
-        .h = 50.0f
-    };
-    LabelTextData done_text_data;
-    setLabelTextData(&done_text_data, "Done", FONT_PIXELOID, 30.0f, 0.0f,
-        0.0f,0.0f, ALIGN_CENTER, ALIGN_CENTER,
-        (SDL_Color) {.r = 255, .g = 255, .b = 255, .a = 255});
-    Label* done_label;
-    if (!initLabel(&done_label, done_rect, (SDL_Color) {.r = 0, .g = 0, .b = 0, .a = 100}, style_data,
-            done_text_data)) {
-        printf("Failed to initialize CheckpointPainter.\n");
-        destroyLabel(&(*checkpoint_painter)->page_label);
-        destroyButton(&(*checkpoint_painter)->back_button);
-        destroyButton(&(*checkpoint_painter)->next_button);
-        free(*checkpoint_painter);
-        *checkpoint_painter = NULL;
-        return false;
-    }
-    if (!initButton(&(*checkpoint_painter)->done_button, done_label, color_data)) {
-        printf("Failed to initialize CheckpointPainter.\n");
-        destroyLabel(&(*checkpoint_painter)->page_label);
-        destroyButton(&(*checkpoint_painter)->back_button);
-        destroyButton(&(*checkpoint_painter)->next_button);
-        destroyLabel(&done_label);
-        free(*checkpoint_painter);
-        *checkpoint_painter = NULL;
-        return false;
-    }
     return true;
 }
 
@@ -232,4 +139,125 @@ void checkpointMouseDragged(const CheckpointPainter* checkpoint_painter, const S
     buttonMouseDragCheck(checkpoint_painter->back_button, mouse_pos);
     buttonMouseDragCheck(checkpoint_painter->next_button, mouse_pos);
     buttonMouseDragCheck(checkpoint_painter->done_button, mouse_pos);
+}
+
+/*
+ *----------------------------------------------------------------------------------------------------------------------
+ * Static Helper Function Implementations
+ *----------------------------------------------------------------------------------------------------------------------
+ */
+
+static bool setCheckpointPainterLabels(CheckpointPainter* checkpoint_painter) {
+    const SDL_FRect page_rect = {
+        .x = CHECKPOINT_PAGE_X,
+        .y = CHECKPOINT_PAGE_Y,
+        .w = CHECKPOINT_PAGE_WIDTH,
+        .h = CHECKPOINT_PAGE_HEIGHT
+    };
+    const LabelStyleData page_style_data = {
+        .border_thickness = 2.0f,
+        .bevel_radius = 10.0f,
+        .border_color = (SDL_Color) {.r = 255, .g = 255, .b = 255, .a = 255}
+    };
+    LabelTextData page_text_data;
+    setDefaultLabelTextData(&page_text_data);
+    if (!initLabel(&checkpoint_painter->page_label, page_rect, (SDL_Color) {.r = 0, .g = 0, .b = 0, .a = 100},
+            page_style_data, page_text_data)) {
+        SDL_Log("Failed to initialize CheckpointPainter Labels.");
+        return false;
+    }
+    return true;
+}
+
+static bool setCheckpointPainterButtons(CheckpointPainter* checkpoint_painter) {
+    // consistent data
+    const LabelStyleData style_data = {
+        .bevel_radius = 10.0f,
+        .border_thickness = 2.0f,
+        .border_color = (SDL_Color) {.r = 255, .g = 255, .b = 255, .a = 255}
+    };
+    SDL_Color text_color = {.r = 255, .g = 255, .b = 255, .a = 255};
+    SDL_Color fill_color = {.r = 0, .g = 0, .b = 0, .a = 100};
+    const ButtonColorData color_data = {
+        .boarder_click_color = (SDL_Color) {.r = 150, .g = 0, .b = 0, .a = 255},
+        .boarder_idle_color = (SDL_Color) {.r = 255, .g = 255, .b = 255, .a = 255},
+        .fill_click_color = fill_color,
+        .fill_idle_color = fill_color,
+        .text_click_color = (SDL_Color) {.r = 150, .g = 0, .b = 0, .a = 255},
+        .text_idle_color = text_color
+    };
+    int font = FONT_PIXELOID;
+    float font_size = 30.0f;
+    float line_spacing = 0.0f;
+    float vertical_text_margin = 0.0f;
+    float horizontal_text_margin = 0.0f;
+    int vertical_text_alignment = ALIGN_CENTER;
+    int horizontal_text_alignment = ALIGN_CENTER;
+    // back button
+    const SDL_FRect back_rect = {
+        .x = CHECKPOINT_PAGE_X + 20.0f,
+        .y = CHECKPOINT_PAGE_Y + CHECKPOINT_PAGE_HEIGHT - 70.0f,
+        .w = 150.0f,
+        .h = 50.0f
+    };
+    LabelTextData back_text_data;
+    setLabelTextData(&back_text_data, "Back", font, font_size, line_spacing, vertical_text_margin,
+        horizontal_text_margin, vertical_text_alignment, horizontal_text_alignment, text_color);
+    Label* back_label;
+    if (!initLabel(&back_label, back_rect, fill_color, style_data, back_text_data)) {
+        SDL_Log("Failed to initialize CheckpointPainter Buttons.");
+        return false;
+    }
+    if (!initButton(&checkpoint_painter->back_button, back_label, color_data)) {
+        SDL_Log("Failed to initialize CheckpointPainter Buttons.");
+        destroyLabel(&back_label);
+        return false;
+    }
+    // next button
+    const SDL_FRect next_rect = {
+        .x = CHECKPOINT_PAGE_X + CHECKPOINT_PAGE_WIDTH - 170.0f,
+        .y = CHECKPOINT_PAGE_Y + CHECKPOINT_PAGE_HEIGHT - 70.0f,
+        .w = 150.0f,
+        .h = 50.0f
+    };
+    LabelTextData next_text_data;
+    setLabelTextData(&next_text_data, "Next", font, font_size, line_spacing, vertical_text_margin,
+        horizontal_text_margin, vertical_text_alignment, horizontal_text_alignment, text_color);
+    Label* next_label;
+    if (!initLabel(&next_label, next_rect, fill_color, style_data, next_text_data)) {
+        SDL_Log("Failed to initialize CheckpointPainter Buttons.");
+        destroyButton(&checkpoint_painter->back_button);
+        return false;
+    }
+    if (!initButton(&checkpoint_painter->next_button, next_label, color_data)) {
+        SDL_Log("Failed to initialize CheckpointPainter Buttons.");
+        destroyButton(&checkpoint_painter->back_button);
+        destroyLabel(&next_label);
+        return false;
+    }
+    // done button
+    const SDL_FRect done_rect = {
+        .x = CHECKPOINT_PAGE_X + CHECKPOINT_PAGE_WIDTH - 170.0f,
+        .y = CHECKPOINT_PAGE_Y + CHECKPOINT_PAGE_HEIGHT - 70.0f,
+        .w = 150.0f,
+        .h = 50.0f
+    };
+    LabelTextData done_text_data;
+    setLabelTextData(&done_text_data, "Done", font, font_size, line_spacing, vertical_text_margin,
+        horizontal_text_margin, vertical_text_alignment, horizontal_text_alignment, text_color);
+    Label* done_label;
+    if (!initLabel(&done_label, done_rect, fill_color, style_data, done_text_data)) {
+        SDL_Log("Failed to initialize CheckpointPainter Buttons.");
+        destroyButton(&checkpoint_painter->back_button);
+        destroyButton(&checkpoint_painter->next_button);
+        return false;
+    }
+    if (!initButton(&checkpoint_painter->done_button, done_label, color_data)) {
+        SDL_Log("Failed to initialize CheckpointPainter Buttons.");
+        destroyButton(&checkpoint_painter->back_button);
+        destroyButton(&checkpoint_painter->next_button);
+        destroyLabel(&done_label);
+        return false;
+    }
+    return true;
 }

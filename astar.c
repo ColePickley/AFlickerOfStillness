@@ -1,7 +1,6 @@
 #include "astar.h"
 
 #include <math.h>
-#include <stdio.h>
 
 #include "functions.h"
 #include "stdlib.h"
@@ -66,12 +65,12 @@ static void heapSiftDown(MinHeap* min_heap, int index);
 
 static bool initDefaultNode(Node** node) {
     if (node == NULL) {
-        printf("Failed to initialize default Node: Invalid Node pointer\n");
+        SDL_Log("Failed to initialize default Node: Invalid Node pointer");
         return false;
     }
     *node = malloc(sizeof(Node));
     if (*node == NULL) {
-        printf("Failed to allocate default Node.\n");
+        SDL_Log("Failed to allocate default Node.");
         return false;
     }
     (*node)->parent_node = NULL;
@@ -84,7 +83,7 @@ static bool initDefaultNode(Node** node) {
 
 static void destroyNode(Node** node) {
     if (node == NULL || *node == NULL) {
-        printf("Failed to destroy Node.\n");
+        SDL_Log("Failed to destroy Node.");
         return;
     }
     free(*node);
@@ -317,7 +316,7 @@ bool initEntityPath(EntityPath** path, Node* end_node) {
     *path = NULL;
     *path = malloc(sizeof(EntityPath));
     if (*path == NULL) {
-        printf("Error allocating memory for EntityPath.\n");
+        SDL_Log("Error allocating memory for EntityPath.");
         return false;
     }
     (*path)->start_node = NULL;
@@ -345,7 +344,7 @@ bool initEntityPath(EntityPath** path, Node* end_node) {
 
     PathNode* start_path_node = malloc(sizeof(PathNode));
     if (start_path_node == NULL) {
-        printf("Error allocating memory for start_path_node.\n");
+        SDL_Log("Error allocating memory for start_path_node.");
         destroyEntityPath(path);
         return false;
     }
@@ -359,7 +358,7 @@ bool initEntityPath(EntityPath** path, Node* end_node) {
         if (i < size - 1) {
             PathNode* new_node = malloc(sizeof(PathNode));
             if (new_node == NULL) {
-                printf("Error allocating memory for new_node.\n");
+                SDL_Log("Error allocating memory for new_node.");
                 destroyEntityPath(path);
                 return false;
             }
@@ -395,7 +394,7 @@ static bool initMinHeap(MinHeap** min_heap) {
     if (min_heap == NULL) return false;
     *min_heap = malloc(sizeof(MinHeap));
     if (*min_heap == NULL) {
-        printf("Error allocating memory for MinHeap.\n");
+        SDL_Log("Error allocating memory for MinHeap.");
         return false;
     }
     for (int i = 0; i < MAX_NUM_NODES; i++) {

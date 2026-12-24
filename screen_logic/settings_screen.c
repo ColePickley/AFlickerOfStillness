@@ -1,7 +1,6 @@
 #include "settings_screen.h"
 
 #include <math.h>
-#include <stdio.h>
 #include <stdlib.h>
 #include <SDL3_image/SDL_image.h>
 #include "../constants.h"
@@ -35,16 +34,24 @@ static void setSettingsScreenRects(SettingsScreen* settings_screen);
  */
 
 bool initSettingsScreen(SettingsScreen** settings_screen, const UserData* user_data, const ScreenChange prev_screen) {
-    *settings_screen = malloc(sizeof(SettingsScreen));
-    if (*settings_screen == NULL) {
-        printf("Failed to allocate Settings Screen\n");
+    if (settings_screen == NULL) {
+        SDL_Log("Failed to initialize SettingsScreen: SettingsScreen is NULL");
         return false;
     }
+
+    *settings_screen = malloc(sizeof(SettingsScreen));
+    if (*settings_screen == NULL) {
+        SDL_Log("Failed to allocate SettingsScreen");
+        SDL_Log("Failed to initialize SettingsScreen");
+        return false;
+    }
+
     (*settings_screen)->surfaces = malloc(sizeof(SettingsScreenSurfaces));
     if ((*settings_screen)->surfaces == NULL) {
         free(*settings_screen);
         *settings_screen = NULL;
-        printf("Failed to allocate Settings Screen surfaces\n");
+        SDL_Log("Failed to allocate SettingsScreenSurfaces");
+        SDL_Log("Failed to initialize SettingsScreen");
         return false;
     }
     (*settings_screen)->textures = malloc(sizeof(SettingsScreenTextures));
@@ -52,7 +59,8 @@ bool initSettingsScreen(SettingsScreen** settings_screen, const UserData* user_d
         free((*settings_screen)->surfaces);
         free(*settings_screen);
         *settings_screen = NULL;
-        printf("Failed to allocate Settings Screen textures\n");
+        SDL_Log("Failed to allocate SettingsScreenTextures");
+        SDL_Log("Failed to initialize SettingsScreen");
         return false;
     }
 
@@ -75,49 +83,25 @@ bool initSettingsScreen(SettingsScreen** settings_screen, const UserData* user_d
     (*settings_screen)->save_button = NULL;
 
     if (!setSettingsScreenSurfaces(*settings_screen)) {
-        free((*settings_screen)->surfaces);
-        free((*settings_screen)->textures);
-        free(*settings_screen);
-        *settings_screen = NULL;
+        SDL_Log("Failed to initialize SettingsScreen");
+        destroySettingsScreen(settings_screen);
         return false;
     }
     if (!setSettingsScreenLabels(*settings_screen, user_data)) {
-        SDL_DestroySurface((*settings_screen)->surfaces->left_background_surface);
-        SDL_DestroySurface((*settings_screen)->surfaces->right_background_surface);
-        free((*settings_screen)->surfaces);
-        free((*settings_screen)->textures);
-        free(*settings_screen);
-        *settings_screen = NULL;
+        SDL_Log("Failed to initialize SettingsScreen");
+        destroySettingsScreen(settings_screen);
         return false;
     }
     if (!setSettingsScreenButtons(*settings_screen, user_data)) {
-        destroyLabel(&(*settings_screen)->settings_label);
-        destroyLabel(&(*settings_screen)->fps_label);
-        destroyLabel(&(*settings_screen)->graphics_quality_label);
-        destroyLabel(&(*settings_screen)->sensitivity_label);
-        SDL_DestroySurface((*settings_screen)->surfaces->left_background_surface);
-        SDL_DestroySurface((*settings_screen)->surfaces->right_background_surface);
-        free((*settings_screen)->surfaces);
-        free((*settings_screen)->textures);
-        free(*settings_screen);
-        *settings_screen = NULL;
+        SDL_Log("Failed to initialize SettingsScreen");
+        destroySettingsScreen(settings_screen);
         return false;
     }
+
     setSettingsScreenRects(*settings_screen);
+
     (*settings_screen)->last_paint_time = 0;
     (*settings_screen)->do_entrance_animation = false;
-    (*settings_screen)->left_background_rect = (SDL_FRect) {
-        .x = -2.0f * WINDOW_WIDTH / 3,
-        .y = 0,
-        .w = WINDOW_WIDTH,
-        .h = WINDOW_HEIGHT
-    };
-    (*settings_screen)->right_background_rect = (SDL_FRect) {
-        .x = 2.0f * WINDOW_WIDTH / 3,
-        .y = 0,
-        .w = WINDOW_WIDTH,
-        .h = WINDOW_HEIGHT
-    };
     (*settings_screen)->prev_screen_change = prev_screen;
     return true;
 }
@@ -160,10 +144,27 @@ void destroySettingsScreen(SettingsScreen** settings_screen) {
     destroyButton(&(*settings_screen)->back_button);
     destroyButton(&(*settings_screen)->reset_button);
     destroyButton(&(*settings_screen)->save_button);
-    SDL_DestroyTexture((*settings_screen)->textures->left_background_texture);
-    SDL_DestroyTexture((*settings_screen)->textures->right_background_texture);
-    free((*settings_screen)->surfaces);
-    free((*settings_screen)->textures);
+
+    if ((*settings_screen)->textures != NULL) {
+        if ((*settings_screen)->textures->left_background_texture != NULL) {
+            SDL_DestroyTexture((*settings_screen)->textures->left_background_texture);
+        }
+        if ((*settings_screen)->textures->right_background_texture != NULL) {
+            SDL_DestroyTexture((*settings_screen)->textures->right_background_texture);
+        }
+        free((*settings_screen)->textures);
+    }
+
+    if ((*settings_screen)->surfaces != NULL) {
+        if ((*settings_screen)->surfaces->left_background_surface != NULL) {
+            SDL_DestroySurface((*settings_screen)->surfaces->left_background_surface);
+        }
+        if ((*settings_screen)->surfaces->right_background_surface != NULL) {
+            SDL_DestroySurface((*settings_screen)->surfaces->right_background_surface);
+        }
+        free((*settings_screen)->surfaces);
+    }
+
     free(*settings_screen);
     *settings_screen = NULL;
 }
@@ -505,7 +506,7 @@ static void setAllSettingsScreenLabelTextData(const UserData* user_data, LabelTe
      */
 
     char fps_label_text[20];
-    snprintf(fps_label_text, sizeof(fps_label_text), "Max Frame Rate: %d", user_data->frame_rate_cap);
+    SDL_snprintf(fps_label_text, sizeof(fps_label_text), "Max Frame Rate: %d", user_data->frame_rate_cap);
     setLabelTextData(fps_label_text_data, fps_label_text, FONT_KLARISSA, font_size, line_spacing,
         vertical_text_margin, horizontal_text_margin, vertical_text_alignment, horizontal_text_alignment, text_color);
 
@@ -534,7 +535,7 @@ static void setAllSettingsScreenLabelTextData(const UserData* user_data, LabelTe
      */
 
     char sensitivity_label_text[17];
-    snprintf(sensitivity_label_text, sizeof(sensitivity_label_text), "Sensitivity: %d",
+    SDL_snprintf(sensitivity_label_text, sizeof(sensitivity_label_text), "Sensitivity: %d",
         user_data->sensitivity);
     setLabelTextData(sensitivity_label_text_data, sensitivity_label_text, FONT_KLARISSA, font_size, line_spacing,
         vertical_text_margin, horizontal_text_margin, vertical_text_alignment, horizontal_text_alignment, text_color);
@@ -850,4 +851,21 @@ static void setSettingsScreenRects(SettingsScreen* settings_screen) {
 
     settings_screen->sensitivity_slider_rect =
         (SDL_FRect) {.x = (WINDOW_WIDTH - 800.0f) / 2.0f + 30.0f, .y = 620.0f, .w = 740.0f, .h = 10.0f};
+
+    /*
+     * background rects
+     */
+
+    settings_screen->left_background_rect = (SDL_FRect) {
+        .x = -2.0f * WINDOW_WIDTH / 3,
+        .y = 0,
+        .w = WINDOW_WIDTH,
+        .h = WINDOW_HEIGHT
+    };
+    settings_screen->right_background_rect = (SDL_FRect) {
+        .x = 2.0f * WINDOW_WIDTH / 3,
+        .y = 0,
+        .w = WINDOW_WIDTH,
+        .h = WINDOW_HEIGHT
+    };
 }

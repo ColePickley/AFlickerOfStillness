@@ -1,6 +1,5 @@
 #include "map_reader.h"
 
-#include <stdio.h>
 #include <stdlib.h>
 #include "../program_data.h"
 #include "../functions.h"
@@ -34,34 +33,64 @@ static void setPlayer(GameData* game_data, char line[500], int* file_section);
  *----------------------------------------------------------------------------------------------------------------------
  */
 
-bool readMap(GameData* game_data) {
+bool readMap(GameData *game_data) {
+    if (game_data == NULL) {
+        return false;
+    }
+
     const char* base_path = SDL_GetBasePath();
     if (!base_path) {
         SDL_Log("Could not determine base path: %s", SDL_GetError());
         return false;
     }
+
     char target_dir[512] = {'\0'};
     SDL_snprintf(target_dir, sizeof(target_dir), "%sgame_data/levels/", base_path);
     normalizePath(target_dir);
+
     int num_files = 0;
     char** files = SDL_GlobDirectory(target_dir, NULL, SDL_GLOB_CASEINSENSITIVE, &num_files);
     if (files == NULL) {
         SDL_Log("Failed to list directory: %s", SDL_GetError());
         return false;
     }
-    char full_path[512] = {'\0'};
-    snprintf(full_path, sizeof(full_path), "%s%s", target_dir, files[game_data->level_index]);
-    FILE *file = fopen(full_path, "r");
-    if (file == NULL) {
-        perror("Error opening map file");
+
+    if (game_data->level_index < 0 || game_data->level_index >= num_files) {
+        SDL_Log("Invalid level_index %d (found %d level files)", game_data->level_index, num_files);
+        SDL_free(files);
         return false;
     }
 
-    char line[500] = {'\0'};
+    char full_path[512] = {'\0'};
+    SDL_snprintf(full_path, sizeof(full_path), "%s%s", target_dir, files[game_data->level_index]);
+    SDL_free(files);
+
+    size_t file_size = 0;
+    char* file_data = SDL_LoadFile(full_path, &file_size);
+    if (file_data == NULL) {
+        SDL_Log("Error opening map file '%s': %s", full_path, SDL_GetError());
+        return false;
+    }
+
     int file_section = 0;
     int line_num = 0;
-    while (fgets(line, sizeof(line), file) != NULL) {
-        line[strcspn(line, "\r\n")] = '\0';
+    char* line = file_data;
+
+    while (line != NULL && *line != '\0') {
+        char* next_line = SDL_strchr(line, '\n');
+        if (next_line != NULL) {
+            if (next_line > line && *(next_line - 1) == '\r') {
+                *(next_line - 1) = '\0';
+            }
+            *next_line = '\0';
+            next_line++;
+        } else {
+            const size_t len = SDL_strlen(line);
+            if (len > 0 && line[len - 1] == '\r') {
+                line[len - 1] = '\0';
+            }
+        }
+
         switch (file_section) {
             case FILE_SECTION_MAP_GRID:
                 setMapGrid(game_data, line, line_num, &file_section);
@@ -88,8 +117,10 @@ bool readMap(GameData* game_data) {
                 break;
         }
         line_num += 1;
+        line = next_line;
     }
-    fclose(file);
+
+    SDL_free(file_data);
     return true;
 }
 
@@ -368,7 +399,7 @@ static void setPlayer(GameData* game_data, char line[500], int* file_section) {
     if (game_data->player == NULL) {
         initPlayer(&game_data->player);
         if (game_data->player == NULL) {
-            printf("Failed to allocate player.\n");
+            SDL_Log("Failed to allocate player.");
         }
     }
     while (token != NULL && token_num < 3) {

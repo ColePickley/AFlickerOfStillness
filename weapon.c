@@ -1,8 +1,6 @@
 #include "weapon.h"
 
-#include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
 #include <SDL3/SDL.h>
 
 static int getEntityId(int weapon_id);
@@ -20,13 +18,13 @@ bool initWeapon(Weapon** weapon, const int weapon_id, int entity_id, const int m
     if (weapon == NULL) return false;
     *weapon = malloc(sizeof(Weapon));
     if (*weapon == NULL) {
-        printf("Failed to allocate memory for Weapon.\n");
+        SDL_Log("Failed to allocate memory for Weapon.");
         return false;
     }
     (*weapon)->weapon_id = weapon_id;
     if (entity_id == -1) entity_id = getEntityId(weapon_id);
     if (entity_id == -1) {
-        printf("Failed to initialize Weapon: Unable to locate a valid entity ID.\n");
+        SDL_Log("Failed to initialize Weapon: Unable to locate a valid entity ID.");
         free(*weapon);
         *weapon = NULL;
         return false;
@@ -35,7 +33,7 @@ bool initWeapon(Weapon** weapon, const int weapon_id, int entity_id, const int m
     (*weapon)->mag_count = mag_count;
     (*weapon)->ammo_count = ammo_count;
     if (!setWeaponInfo(*weapon)) {
-        printf("Failed to initialize Weapon: setWeaponInfo(...) failed\n");
+        SDL_Log("Failed to initialize Weapon: setWeaponInfo(...) failed");
         free(*weapon);
         *weapon = NULL;
         return false;
@@ -64,49 +62,69 @@ bool isPrimaryWeapon(const Weapon* weapon) {
 }
 
 static int getEntityId(const int weapon_id) {
-    // get directory
     const char* base_path = SDL_GetBasePath();
     if (!base_path) {
         SDL_Log("Could not determine base path: %s", SDL_GetError());
-        return false;
+        return -1;
     }
+
     char target_dir[512];
     SDL_snprintf(target_dir, sizeof(target_dir), "%sgame_data/entity_info/entity_info.csv", base_path);
 
-    FILE *file = fopen(target_dir, "r");
-    if (file == NULL) {
-        perror("Error opening file");
+    size_t file_size = 0;
+    char* file_data = SDL_LoadFile(target_dir, &file_size);
+    if (file_data == NULL) {
+        SDL_Log("Error opening file: %s", SDL_GetError());
         return -1;
     }
-    char line[500];
+
     bool id_found = false;
     int entity_id = -1;
-    while (fgets(line, sizeof(line), file) != NULL && !id_found) {
-        line[strcspn(line, "\r\n")] = '\0';
-        const char* token = strtok(line, ",");
+    char* line = file_data;
+    while (line != NULL && *line != '\0' && !id_found) {
+        char* next_line = SDL_strchr(line, '\n');
+        if (next_line != NULL) {
+            if (next_line > line && *(next_line - 1) == '\r') {
+                *(next_line - 1) = '\0';
+            }
+            *next_line = '\0';
+            next_line++;
+        } else {
+            const size_t len = SDL_strlen(line);
+            if (len > 0 && line[len - 1] == '\r') {
+                line[len - 1] = '\0';
+            }
+        }
+        char* saveptr = NULL;
+        const char* token = SDL_strtok_r(line, ",", &saveptr);
         int token_num = 0;
         while (token != NULL) {
-            char* end_token;
-            const int token_as_int = (int) strtol(token, &end_token, 10);
-            if (token_num == 0) {
-                entity_id = token_as_int;
-            } else if (token_num == 5) {
-                if (token_as_int == weapon_id) {
-                    id_found = true;
+            char* end_token = NULL;
+            const int token_as_int = (int)SDL_strtol(token, &end_token, 10);
+            if (end_token != token && *end_token == '\0') {
+                if (token_num == 0) {
+                    entity_id = token_as_int;
+                } else if (token_num == 5) {
+                    if (token_as_int == weapon_id) {
+                        id_found = true;
+                    }
+                    break;
                 }
-                break;
             }
-            token = strtok(NULL, ",");
+            token = SDL_strtok_r(NULL, ",", &saveptr);
             token_num++;
         }
+        line = next_line;
     }
-    fclose(file);
-    if (!id_found) return -1;
-    return entity_id;
+    SDL_free(file_data);
+    return id_found ? entity_id : -1;
 }
 
-static bool setWeaponInfo(Weapon* weapon) {
-    // get directory
+static bool setWeaponInfo(Weapon *weapon) {
+    if (weapon == NULL) {
+        return false;
+    }
+
     const char* base_path = SDL_GetBasePath();
     if (!base_path) {
         SDL_Log("Could not determine base path: %s", SDL_GetError());
@@ -115,22 +133,45 @@ static bool setWeaponInfo(Weapon* weapon) {
     char target_dir[512];
     SDL_snprintf(target_dir, sizeof(target_dir), "%sgame_data/weapon_info/weapon_info.csv", base_path);
 
-    FILE *file = fopen(target_dir, "r");
-    if (file == NULL) {
-        perror("Error opening file");
+    size_t file_size = 0;
+    char* file_data = SDL_LoadFile(target_dir, &file_size);
+    if (file_data == NULL) {
+        SDL_Log("Error opening file: %s", SDL_GetError());
         return false;
     }
-    char line[500];
+
     bool id_found = false;
     int num_successful_tokens = 0;
     int weapon_id = -1;
-    while (fgets(line, sizeof(line), file) != NULL && !id_found) {
-        line[strcspn(line, "\r\n")] = '\0';
-        const char *token = strtok(line, ",");
+    char* line = file_data;
+    while (line != NULL && *line != '\0' && !id_found) {
+        char* next_line = SDL_strchr(line, '\n');
+        if (next_line != NULL) {
+            if (next_line > line && *(next_line - 1) == '\r') {
+                *(next_line - 1) = '\0';
+            }
+            *next_line = '\0';
+            next_line++;
+        } else {
+            const size_t len = SDL_strlen(line);
+            if (len > 0 && line[len - 1] == '\r') {
+                line[len - 1] = '\0';
+            }
+        }
+
+        char* saveptr = NULL;
+        const char* token = SDL_strtok_r(line, ",", &saveptr);
         int token_num = 0;
         while (token != NULL) {
-            char* end_token;
-            const int token_as_int = (int) strtol(token, &end_token, 10);
+            char* end_token = NULL;
+            const long token_as_long = SDL_strtol(token, &end_token, 10);
+            if (end_token == token || *end_token != '\0' || token_as_long < INT_MIN || token_as_long > INT_MAX) {
+                SDL_Log("Failed to convert token '%s' to int", token);
+                SDL_free(file_data);
+                return false;
+            }
+
+            const int token_as_int = (int)token_as_long;
             switch (token_num) {
                 case 0:
                     weapon_id = token_as_int;
@@ -168,13 +209,15 @@ static bool setWeaponInfo(Weapon* weapon) {
                 default:
                     break;
             }
+
             if (weapon_id != weapon->weapon_id) break;
             if (!id_found) id_found = true;
             num_successful_tokens++;
-            token = strtok(NULL, ",");
+            token = SDL_strtok_r(NULL, ",", &saveptr);
             token_num++;
         }
+        line = next_line;
     }
-    fclose(file);
+    SDL_free(file_data);
     return id_found && num_successful_tokens == 11;
 }

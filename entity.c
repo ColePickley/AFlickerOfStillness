@@ -1,12 +1,11 @@
 #include "entity.h"
 
 #include <limits.h>
-#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <SDL3/SDL_timer.h>
 #include <math.h>
-#include <sys/errno.h>
+#include <errno.h>
 
 #include "astar.h"
 #include "functions.h"
@@ -21,12 +20,12 @@ static bool setEntityData(Entity* entity);
 
 bool initDefaultEntity(Entity** entity, const int texture_id, const double x, const double y) {
     if (texture_id < 0 || texture_id >= MAX_NUM_ENTITY_TEXTURES) {
-        printf("Invalid entity texture ID.\n");
+        SDL_Log("Failed to initialize default Entity: Invalid entity texture ID.");
         return false;
     }
     *entity = malloc(sizeof(Entity));
     if (*entity == NULL) {
-        printf("Failed to allocate entity.\n");
+        SDL_Log("Failed to allocate Entity.");
         return false;
     }
     // universal data
@@ -45,7 +44,7 @@ bool initDefaultEntity(Entity** entity, const int texture_id, const double x, co
     (*entity)->last_force_move_time = 0;
     // type-specific data
     if (!setEntityData(*entity)) {
-        printf("Failed to set entity data.\n");
+        SDL_Log("Failed to set entity data.");
         free(*entity);
         *entity = NULL;
         return false;
@@ -64,10 +63,8 @@ bool initDefaultEntity(Entity** entity, const int texture_id, const double x, co
 }
 
 void destroyEntity(Entity** entity) {
-    if (entity == NULL || *entity == NULL) {
-        printf("Failed to destroy entity.\n");
-        return;
-    }
+    if (entity == NULL || *entity == NULL) return;
+
     if ((*entity)->path != NULL) {
         destroyEntityPath(&(*entity)->path);
     }
@@ -188,35 +185,34 @@ int enemyMeleeAttack(Entity* entity) {
 }
 
 static bool setEntityData(Entity* entity) {
-    FILE *file = fopen("game_data/entity_info/entity_info.csv", "r");
-    if (file == NULL) {
-        perror("Error opening file");
+    size_t file_size = 0;
+    char* file_data = SDL_LoadFile("game_data/entity_info/entity_info.csv", &file_size);
+    if (file_data == NULL) {
+        SDL_Log("Error opening file: %s", SDL_GetError());
         return false;
     }
-    char line[500];
+
     bool entity_set = false;
-    while (fgets(line, sizeof(line), file) != NULL && !entity_set) {
+    char* line = file_data;
+    while (line != NULL && *line != '\0' && !entity_set) {
+        char *next_line = SDL_strchr(line, '\n');
+        if (next_line != NULL) {
+            *next_line = '\0';
+            next_line++;
+        }
         line[strcspn(line, "\r\n")] = '\0';
-        const char *token = strtok(line, ",");
+        char* saveptr = NULL;
+        const char *token = SDL_strtok_r(line, ",", &saveptr);
         int token_num = 0;
         while (token != NULL) {
-            char* endptr;
-            const long token_as_long = strtol(token, &endptr, 10);
+            char* endptr = NULL;
+            const long token_as_long = SDL_strtol(token, &endptr, 10);
             if (endptr == token || *endptr != '\0' || token_as_long < INT_MIN || token_as_long > INT_MAX) {
-                fclose(file);
+                SDL_Log("Failed to convert token '%s' to int", token);
+                SDL_free(file_data);
                 return false;
             }
-            if (endptr == token) {
-                printf("Failed to convert token to int\n");
-                fclose(file);
-                return false;
-            }
-            if ((token_as_long == LONG_MAX || token_as_long == LONG_MIN) && errno == ERANGE) {
-                printf("Failed to convert token to int\n");
-                fclose(file);
-                return false;
-            }
-            const int token_as_int = (int) token_as_long;
+            const int token_as_int = (int)token_as_long;
             if (token_num == 0 && entity->texture_id != token_as_int) {
                 break;
             }
@@ -273,10 +269,12 @@ static bool setEntityData(Entity* entity) {
                 default:
                     break;
             }
-            token = strtok(NULL, ",");
+            token = SDL_strtok_r(NULL, ",", &saveptr);
             token_num++;
         }
+        line = next_line;
     }
-    fclose(file);
+
+    SDL_free(file_data);
     return entity_set;
 }

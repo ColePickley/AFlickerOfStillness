@@ -1,13 +1,21 @@
 #include "button.h"
 
-#include <stdio.h>
 #include <stdlib.h>
 #include "label.h"
 
 bool initButton(Button** button, Label* label, const ButtonColorData color_data) {
+    if (button == NULL) {
+        SDL_Log("Failed to initialize Button: Button is NULL");
+        return false;
+    }
+    if (label == NULL) {
+        SDL_Log("Failed to initialize Button: Label is NULL");
+        return false;
+    }
     *button = malloc(sizeof(Button));
     if (*button == NULL) {
-        printf("Failed to allocate Button\n");
+        SDL_Log("Failed to allocate Button");
+        SDL_Log("Failed to initialize Button");
         return false;
     }
     (*button)->label = label;
@@ -19,7 +27,6 @@ bool initButton(Button** button, Label* label, const ButtonColorData color_data)
 
 void destroyButton(Button** button) {
     if (button == NULL || *button == NULL) {
-        printf("Failed to destroy Button: Button is NULL\n");
         return;
     }
     destroyLabel(&(*button)->label);

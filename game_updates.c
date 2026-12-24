@@ -1,7 +1,6 @@
 #include "game_updates.h"
 
 #include <math.h>
-#include <stdio.h>
 
 #include "astar.h"
 #include "file_handling/save_handling.h"
@@ -114,7 +113,7 @@ static void checkpointCheck(GameData* game_data, SDL_Window* window) {
                 return;
             }
             if (isEmptyCheckpointQueue(game_data->checkpoint_queue)) {
-                printf("Error: checkpoint queue is empty\n");
+                SDL_Log("Error: checkpoint queue is empty");
                 return;
             }
             writeSave(game_data);

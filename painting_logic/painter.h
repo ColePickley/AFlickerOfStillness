@@ -30,9 +30,9 @@ void destroyPainter(void);
 
 void paintPolygon(SDL_Renderer* renderer, int num_pts, const SDL_FPoint points[num_pts], SDL_Color color);
 
-void paintCircle(SDL_Renderer* renderer, const Circle* c, SDL_Color color);
+void paintCircle(SDL_Renderer* renderer, const Circle* circle, SDL_Color color);
 
-void paintGradientCircle(SDL_Renderer* renderer, const Circle* c, SDL_Color start_color, SDL_Color end_color);
+void paintGradientCircle(SDL_Renderer* renderer, const Circle* circle, SDL_Color start_color, SDL_Color end_color);
 
 void paintText(SDL_Renderer* renderer, const char* text, SDL_FPoint p, float font_size, SDL_Color color, int font);
 

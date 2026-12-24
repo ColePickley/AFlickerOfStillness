@@ -3,10 +3,9 @@
 #include "painter.h"
 #include <stdint.h>
 #include <math.h>
-#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/errno.h>
+#include <errno.h>
 
 uint8_t* g_font_buffer_klarissa;
 stbtt_fontinfo g_font_klarissa;
@@ -20,46 +19,46 @@ bool initPainter(void) {
      */
 
     const char* font_path_1 = "fonts/klarissa.regular.ttf";
-    FILE* font_file_1 = fopen(font_path_1, "rb");
+    SDL_IOStream* font_file_1 = SDL_IOFromFile(font_path_1, "rb");
     if (!font_file_1) {
-        fprintf(stderr, "Failed to open g_font file: %s\n", font_path_1);
+        SDL_Log("Failed to open g_font file: %s", font_path_1);
         return false;
     }
 
-    if (fseek(font_file_1, 0, SEEK_END) != 0) {
-        SDL_Log("Failed to seek to end of font file: %s", strerror(errno));
-        fclose(font_file_1);
+    if (SDL_SeekIO(font_file_1, 0, SDL_IO_SEEK_END) < 0) {
+        SDL_Log("Failed to seek to end of font file: %s", SDL_GetError());
+        SDL_CloseIO(font_file_1);
         return false;
     }
-    const long size_1 = ftell(font_file_1);
+    const Sint64 size_1 = SDL_TellIO(font_file_1);
     if (size_1 < 0) {
-        SDL_Log("Failed to determine font file size: %s", strerror(errno));
-        fclose(font_file_1);
+        SDL_Log("Failed to determine font file size: %s", SDL_GetError());
+        SDL_CloseIO(font_file_1);
         return false;
     }
-    if (fseek(font_file_1, 0, SEEK_SET) != 0) {
-        SDL_Log("Failed to rewind font file: %s", strerror(errno));
-        fclose(font_file_1);
+    if (SDL_SeekIO(font_file_1, 0, SDL_IO_SEEK_SET) < 0) {
+        SDL_Log("Failed to rewind font file: %s", SDL_GetError());
+        SDL_CloseIO(font_file_1);
         return false;
     }
 
     g_font_buffer_klarissa = malloc(size_1);
     if (!g_font_buffer_klarissa) {
-        fclose(font_file_1);
+        SDL_CloseIO(font_file_1);
         return false;
     }
 
-    if (fread(g_font_buffer_klarissa, 1, (size_t) size_1, font_file_1) != (size_t) size_1) {
+    if (SDL_ReadIO(font_file_1, g_font_buffer_klarissa, (size_t) size_1) != (size_t) size_1) {
         free(g_font_buffer_klarissa);
         g_font_buffer_klarissa = NULL;
-        fclose(font_file_1);
+        SDL_CloseIO(font_file_1);
         return false;
     }
-    fclose(font_file_1);
+    SDL_CloseIO(font_file_1);
 
     if (!stbtt_InitFont(&g_font_klarissa, g_font_buffer_klarissa,
             stbtt_GetFontOffsetForIndex(g_font_buffer_klarissa, 0))) {
-        fprintf(stderr, "Failed to initialize standard g_font structure.\n");
+        SDL_Log("Failed to initialize standard g_font structure.");
         free(g_font_buffer_klarissa);
         g_font_buffer_klarissa = NULL;
         return false;
@@ -70,34 +69,34 @@ bool initPainter(void) {
      */
 
     const char* font_path_2 = "fonts/pixeloid.sans-bold.ttf";
-    FILE* font_file_2 = fopen(font_path_2, "rb");
+    SDL_IOStream* font_file_2 = SDL_IOFromFile(font_path_2, "rb");
     if (!font_file_2) {
-        fprintf(stderr, "Failed to open g_font file: %s\n", font_path_2);
+        SDL_Log("Failed to open g_font file: %s", font_path_2);
         free(g_font_buffer_klarissa);
         g_font_buffer_klarissa = NULL;
         return false;
     }
 
-    if (fseek(font_file_2, 0, SEEK_END) != 0) {
-        SDL_Log("Failed to seek to end of font file: %s", strerror(errno));
+    if (SDL_SeekIO(font_file_2, 0, SDL_IO_SEEK_END) < 0) {
+        SDL_Log("Failed to seek to end of font file: %s", SDL_GetError());
         free(g_font_buffer_klarissa);
         g_font_buffer_klarissa = NULL;
-        fclose(font_file_2);
+        SDL_CloseIO(font_file_2);
         return false;
     }
-    const long size_2 = ftell(font_file_2);
+    const Sint64 size_2 = SDL_TellIO(font_file_2);
     if (size_2 < 0) {
-        SDL_Log("Failed to determine font file size: %s", strerror(errno));
+        SDL_Log("Failed to determine font file size: %s", SDL_GetError());
         free(g_font_buffer_klarissa);
         g_font_buffer_klarissa = NULL;
-        fclose(font_file_2);
+        SDL_CloseIO(font_file_2);
         return false;
     }
-    if (fseek(font_file_2, 0, SEEK_SET) != 0) {
-        SDL_Log("Failed to rewind font file: %s", strerror(errno));
+    if (SDL_SeekIO(font_file_2, 0, SDL_IO_SEEK_SET) < 0) {
+        SDL_Log("Failed to rewind font file: %s", SDL_GetError());
         free(g_font_buffer_klarissa);
         g_font_buffer_klarissa = NULL;
-        fclose(font_file_2);
+        SDL_CloseIO(font_file_2);
         return false;
     }
 
@@ -105,23 +104,23 @@ bool initPainter(void) {
     if (!g_font_buffer_pixeloid) {
         free(g_font_buffer_klarissa);
         g_font_buffer_klarissa = NULL;
-        fclose(font_file_2);
+        SDL_CloseIO(font_file_2);
         return false;
     }
 
-    if (fread(g_font_buffer_pixeloid, 1, (size_t) size_2, font_file_2) != (size_t) size_2) {
+    if (SDL_ReadIO(font_file_2, g_font_buffer_pixeloid, (size_t) size_2) != (size_t) size_2) {
         free(g_font_buffer_klarissa);
         g_font_buffer_klarissa = NULL;
         free(g_font_buffer_pixeloid);
         g_font_buffer_pixeloid = NULL;
-        fclose(font_file_2);
+        SDL_CloseIO(font_file_2);
         return false;
     }
-    fclose(font_file_2);
+    SDL_CloseIO(font_file_2);
 
     if (!stbtt_InitFont(&g_font_pixeloid, g_font_buffer_pixeloid,
             stbtt_GetFontOffsetForIndex(g_font_buffer_pixeloid, 0))) {
-        fprintf(stderr, "Failed to initialize standard g_font structure.\n");
+        SDL_Log("Failed to initialize standard g_font structure.");
         free(g_font_buffer_klarissa);
         g_font_buffer_klarissa = NULL;
         free(g_font_buffer_pixeloid);
@@ -144,9 +143,19 @@ void destroyPainter(void) {
 }
 
 void paintPolygon(SDL_Renderer* renderer, const int num_pts, const SDL_FPoint points[num_pts], const SDL_Color color) {
-    if (renderer == NULL || points == NULL || num_pts < 3) {
+    if (renderer == NULL) {
+        SDL_Log("Failed to paint polygon: renderer is NULL");
         return;
     }
+    if (points == NULL) {
+        SDL_Log("Failed to paint polygon: points is NULL");
+        return;
+    }
+    if (num_pts < 3) {
+        SDL_Log("Failed to paint polygon: num_pts is less than 3");
+        return;
+    }
+
     SDL_Vertex pts[num_pts];
     for (int i = 0; i < num_pts; i++) {
         pts[i].position = points[i];
@@ -161,10 +170,20 @@ void paintPolygon(SDL_Renderer* renderer, const int num_pts, const SDL_FPoint po
     SDL_RenderGeometry(renderer, NULL, pts, num_pts, NULL, 0);
 }
 
-void paintCircle(SDL_Renderer* renderer, const Circle* c, const SDL_Color color) {
-    if (renderer == NULL || c == NULL || c->num_segments <= 0 || c->num_segments > MAX_ARC_SEGMENTS) {
+void paintCircle(SDL_Renderer* renderer, const Circle* circle, const SDL_Color color) {
+    if (renderer == NULL) {
+        SDL_Log("Failed to paint circle: renderer is NULL");
         return;
     }
+    if (circle == NULL) {
+        SDL_Log("Failed to paint circle: circle is NULL");
+        return;
+    }
+    if (circle->num_segments <= 0 || circle->num_segments > MAX_ARC_SEGMENTS) {
+        SDL_Log("Failed to paint circle: circle->num_segments is invalid");
+        return;
+    }
+
     //convert SDL_Color to SDL_FColor
     const SDL_FColor fcolor = {
         .r = (float) color.r / 255.0f,
@@ -175,25 +194,25 @@ void paintCircle(SDL_Renderer* renderer, const Circle* c, const SDL_Color color)
     //Create vertex and index arrays
     SDL_Vertex vertices[(MAX_ARC_SEGMENTS + 1) * 2];
     int indices[MAX_ARC_SEGMENTS * 6];
-    const float angle_step = (c->end_angle - c->start_angle) / (float) c->num_segments;
-    for (int i = 0; i <= c->num_segments; i++) {\
-        const float angle = (float) ((c->start_angle + (double) i * angle_step) * (PI / 180.0));
+    const float angle_step = (circle->end_angle - circle->start_angle) / (float) circle->num_segments;
+    for (int i = 0; i <= circle->num_segments; i++) {\
+        const float angle = (float) ((circle->start_angle + (double) i * angle_step) * (PI / 180.0));
         const float cos_angle = cosf(angle);
         const float sin_angle = sinf(angle);
         const int v = i * 2;
         vertices[v].position = (SDL_FPoint) {
-            .x = c->x + cos_angle * c->outer_radius,
-            .y = c->y + sin_angle * c->outer_radius
+            .x = circle->x + cos_angle * circle->outer_radius,
+            .y = circle->y + sin_angle * circle->outer_radius
         };
         vertices[v + 1].position = (SDL_FPoint) {
-            .x = c->x + cos_angle * c->inner_radius,
-            .y = c->y + sin_angle * c->inner_radius
+            .x = circle->x + cos_angle * circle->inner_radius,
+            .y = circle->y + sin_angle * circle->inner_radius
         };
         vertices[v].color = fcolor;
         vertices[v + 1].color = fcolor;
         vertices[v].tex_coord = (SDL_FPoint) {.x = 0, .y = 0};
         vertices[v + 1].tex_coord = (SDL_FPoint) {.x = 0, .y = 0};
-        if (i < c->num_segments) {
+        if (i < circle->num_segments) {
             const int idx = i * 6;
             indices[idx] = v;
             indices[idx + 1] = v + 1;
@@ -203,15 +222,25 @@ void paintCircle(SDL_Renderer* renderer, const Circle* c, const SDL_Color color)
             indices[idx + 5] = v + 3;
         }
     }
-    SDL_RenderGeometry(renderer, NULL, vertices, (c->num_segments + 1) * 2,
-        indices, c->num_segments * 6);
+    SDL_RenderGeometry(renderer, NULL, vertices, (circle->num_segments + 1) * 2,
+        indices, circle->num_segments * 6);
 }
 
-void paintGradientCircle(SDL_Renderer* renderer, const Circle* c, const SDL_Color start_color,
+void paintGradientCircle(SDL_Renderer* renderer, const Circle* circle, const SDL_Color start_color,
         const SDL_Color end_color) {
-    if (renderer == NULL || c == NULL || c->num_segments <= 0 || c->num_segments > MAX_ARC_SEGMENTS) {
+    if (renderer == NULL) {
+        SDL_Log("Failed to paint circle: renderer is NULL");
         return;
     }
+    if (circle == NULL) {
+        SDL_Log("Failed to paint circle: circle is NULL");
+        return;
+    }
+    if (circle->num_segments <= 0 || circle->num_segments > MAX_ARC_SEGMENTS) {
+        SDL_Log("Failed to paint circle: circle->num_segments is invalid");
+        return;
+    }
+
     //convert SDL_Color to SDL_FColor
     const SDL_FColor start_fcolor = {
         .r = (float) start_color.r / 255.0f,
@@ -226,27 +255,27 @@ void paintGradientCircle(SDL_Renderer* renderer, const Circle* c, const SDL_Colo
         .a = (float) end_color.a / 255.0f
     };
     const SDL_FColor step_fcolor = {
-        .r = (end_fcolor.r - start_fcolor.r) / (float) c->num_segments,
-        .g = (end_fcolor.g - start_fcolor.g) / (float) c->num_segments,
-        .b = (end_fcolor.b - start_fcolor.b) / (float) c->num_segments,
-        .a = (end_fcolor.a - start_fcolor.a) / (float) c->num_segments
+        .r = (end_fcolor.r - start_fcolor.r) / (float) circle->num_segments,
+        .g = (end_fcolor.g - start_fcolor.g) / (float) circle->num_segments,
+        .b = (end_fcolor.b - start_fcolor.b) / (float) circle->num_segments,
+        .a = (end_fcolor.a - start_fcolor.a) / (float) circle->num_segments
     };
     //Create vertex and index arrays
     SDL_Vertex vertices[(MAX_ARC_SEGMENTS + 1) * 2];
     int indices[MAX_ARC_SEGMENTS * 6];
-    const float angle_step = (c->end_angle - c->start_angle) / (float) c->num_segments;
-    for (int i = 0; i <= c->num_segments; i++) {\
-        const float angle = (float) ((c->start_angle + (double) i * angle_step) * (PI / 180.0));
+    const float angle_step = (circle->end_angle - circle->start_angle) / (float) circle->num_segments;
+    for (int i = 0; i <= circle->num_segments; i++) {\
+        const float angle = (float) ((circle->start_angle + (double) i * angle_step) * (PI / 180.0));
         const float cos_angle = cosf(angle);
         const float sin_angle = sinf(angle);
         const int v = i * 2;
         vertices[v].position = (SDL_FPoint) {
-            .x = c->x + cos_angle * c->outer_radius,
-            .y = c->y + sin_angle * c->outer_radius
+            .x = circle->x + cos_angle * circle->outer_radius,
+            .y = circle->y + sin_angle * circle->outer_radius
         };
         vertices[v + 1].position = (SDL_FPoint) {
-            .x = c->x + cos_angle * c->inner_radius,
-            .y = c->y + sin_angle * c->inner_radius
+            .x = circle->x + cos_angle * circle->inner_radius,
+            .y = circle->y + sin_angle * circle->inner_radius
         };
         const SDL_FColor new_fcolor = {
             .r = start_fcolor.r + step_fcolor.r * (float) i,
@@ -258,7 +287,7 @@ void paintGradientCircle(SDL_Renderer* renderer, const Circle* c, const SDL_Colo
         vertices[v + 1].color = new_fcolor;
         vertices[v].tex_coord = (SDL_FPoint) {.x = 0, .y = 0};
         vertices[v + 1].tex_coord = (SDL_FPoint) {.x = 0, .y = 0};
-        if (i < c->num_segments) {
+        if (i < circle->num_segments) {
             const int idx = i * 6;
             indices[idx] = v;
             indices[idx + 1] = v + 1;
@@ -268,19 +297,30 @@ void paintGradientCircle(SDL_Renderer* renderer, const Circle* c, const SDL_Colo
             indices[idx + 5] = v + 3;
         }
     }
-    SDL_RenderGeometry(renderer, NULL, vertices, (c->num_segments + 1) * 2,
-        indices, c->num_segments * 6);
+    SDL_RenderGeometry(renderer, NULL, vertices, (circle->num_segments + 1) * 2,
+        indices, circle->num_segments * 6);
 }
 
 void paintText(SDL_Renderer* renderer, const char* text, const SDL_FPoint p, const float font_size,
         const SDL_Color color, const int font) {
-    if (renderer == NULL || text == NULL || font_size <= 0.0f) {
+    if (renderer == NULL) {
+        SDL_Log("Failed to paint text: renderer is NULL");
+        return;
+    }
+    if (text == NULL) {
+        SDL_Log("Failed to paint text: text is NULL");
+        return;
+    }
+    if (font_size <= 0.0f) {
+        SDL_Log("Failed to paint text: font size is <= 0.0f");
         return;
     }
     if (font == FONT_KLARISSA && !g_font_buffer_klarissa || font == FONT_PIXELOID && !g_font_buffer_pixeloid) {
+        SDL_Log("Failed to paint text: font buffer is invalid");
         return;
     }
     if (font != FONT_KLARISSA && font != FONT_PIXELOID) {
+        SDL_Log("Failed to paint text: font type is invalid");
         return;
     }
     // get vertical g_font metrics
@@ -316,6 +356,7 @@ void paintText(SDL_Renderer* renderer, const char* text, const SDL_FPoint p, con
         if (glyph_w > 0 && glyph_h > 0) {
             uint8_t* bitmap = malloc(glyph_w * glyph_h);
             if (bitmap == NULL) {
+                SDL_Log("Failed to paint text: Failed to allocate memory for bitmap");
                 return;
             }
             if (font == FONT_KLARISSA) {

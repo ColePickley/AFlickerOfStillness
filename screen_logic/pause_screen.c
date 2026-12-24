@@ -1,6 +1,5 @@
 #include "pause_screen.h"
 
-#include <stdio.h>
 #include "../functions.h"
 #include "../file_handling/map_reader.h"
 #include "../file_handling/save_handling.h"
@@ -24,23 +23,30 @@ static bool setPauseScreenButtons(PauseScreen* pause_screen);
  */
 
 bool initPauseScreen(PauseScreen** pause_screen) {
+    if (pause_screen == NULL) {
+        SDL_Log("Failed to initialize PauseScreen: PauseScreen is NULL");
+        return false;
+    }
+
     *pause_screen = malloc(sizeof(PauseScreen));
     if (*pause_screen == NULL) {
-        printf("Failed to allocate PauseScreen.\n");
+        SDL_Log("Failed to allocate PauseScreen.");
+        SDL_Log("Failed to initialize PauseScreen.");
         return false;
     }
 
     (*pause_screen)->textures = malloc(sizeof(PauseScreenTextures));
     if ((*pause_screen)->textures == NULL) {
-        free(*pause_screen);
-        *pause_screen = NULL;
+        SDL_Log("Failed to allocate PauseScreenTextures.");
+        SDL_Log("Failed to initialize PauseScreen.");
+        destroyPauseScreen(pause_screen);
         return false;
     }
     (*pause_screen)->surfaces = malloc(sizeof(PauseScreenSurfaces));
     if ((*pause_screen)->surfaces == NULL) {
-        free((*pause_screen)->textures);
-        free(*pause_screen);
-        *pause_screen = NULL;
+        SDL_Log("Failed to allocate PauseScreenSurfaces.");
+        SDL_Log("Failed to initialize PauseScreen.");
+        destroyPauseScreen(pause_screen);
         return false;
     }
 
@@ -55,18 +61,13 @@ bool initPauseScreen(PauseScreen** pause_screen) {
     (*pause_screen)->exit_button = NULL;
 
     if (!setPauseScreenSurfaces(*pause_screen)) {
-        free((*pause_screen)->textures);
-        free((*pause_screen)->surfaces);
-        free(*pause_screen);
-        *pause_screen = NULL;
+        SDL_Log("Failed to initialize PauseScreen.");
+        destroyPauseScreen(pause_screen);
         return false;
     }
     if (!setPauseScreenButtons(*pause_screen)) {
-        for (int i = 0; i < 24; i++) SDL_DestroySurface((*pause_screen)->surfaces->background_surfaces[i]);
-        free((*pause_screen)->textures);
-        free((*pause_screen)->surfaces);
-        free(*pause_screen);
-        *pause_screen = NULL;
+        SDL_Log("Failed to initialize PauseScreen.");
+        destroyPauseScreen(pause_screen);
         return false;
     }
 
@@ -77,7 +78,7 @@ bool initPauseScreen(PauseScreen** pause_screen) {
     return true;
 }
 
-bool setPauseScreenTextures(const PauseScreen* pause_screen, SDL_Renderer* renderer) {
+bool setPauseScreenTextures(PauseScreen* pause_screen, SDL_Renderer* renderer) {
     for (int i = 0; i < 24; i++) {
         pause_screen->textures->background_textures[i] =
             SDL_CreateTextureFromSurface(renderer, pause_screen->surfaces->background_surfaces[i]);
@@ -85,14 +86,7 @@ bool setPauseScreenTextures(const PauseScreen* pause_screen, SDL_Renderer* rende
         pause_screen->surfaces->background_surfaces[i] = NULL;
         if (!pause_screen->textures->background_textures[i]) {
             SDL_Log("Failed to create texture: %s", SDL_GetError());
-            for (int j = 0; j < i; j++) {
-                SDL_DestroyTexture(pause_screen->textures->background_textures[j]);
-                pause_screen->textures->background_textures[j] = NULL;
-            }
-            for (int j = i + 1; j < 24; j++) {
-                SDL_DestroySurface(pause_screen->surfaces->background_surfaces[j]);
-                pause_screen->surfaces->background_surfaces[j] = NULL;
-            }
+            destroyPauseScreen(&pause_screen);
             return false;
         }
     }
@@ -108,14 +102,18 @@ void destroyPauseScreen(PauseScreen** pause_screen) {
     destroyButton(&(*pause_screen)->exit_button);
     if ((*pause_screen)->textures != NULL) {
         for (int i = 0; i < 24; i++) {
-            SDL_DestroyTexture((*pause_screen)->textures->background_textures[i]);
+            if ((*pause_screen)->textures->background_textures[i] != NULL) {
+                SDL_DestroyTexture((*pause_screen)->textures->background_textures[i]);
+            }
         }
         free((*pause_screen)->textures);
         (*pause_screen)->textures = NULL;
     }
     if ((*pause_screen)->surfaces != NULL) {
         for (int i = 0; i < 24; i++) {
-            SDL_DestroySurface((*pause_screen)->surfaces->background_surfaces[i]);
+            if ((*pause_screen)->surfaces->background_surfaces[i] != NULL) {
+                SDL_DestroySurface((*pause_screen)->surfaces->background_surfaces[i]);
+            }
         }
         free((*pause_screen)->surfaces);
         (*pause_screen)->surfaces = NULL;
@@ -339,6 +337,7 @@ static bool setPauseScreenSurfaces(const PauseScreen* pause_screen) {
     const char* base_path = SDL_GetBasePath();
     if (!base_path) {
         SDL_Log("Could not determine base path: %s", SDL_GetError());
+        SDL_Log("Failed to set PauseScreen surfaces");
         return false;
     }
     char target_dir[512];
@@ -348,10 +347,11 @@ static bool setPauseScreenSurfaces(const PauseScreen* pause_screen) {
     for (int i = 0; i < 24; i++) {
         char file_type[5] = ".png";
         char full_path[512];
-        snprintf(full_path, sizeof(full_path), "%s%d%s", target_dir, i + 1, file_type);
+        SDL_snprintf(full_path, sizeof(full_path), "%s%d%s", target_dir, i + 1, file_type);
         pause_screen->surfaces->background_surfaces[i] = IMG_Load(full_path);
         if (!pause_screen->surfaces->background_surfaces[i]) {
             SDL_Log("Failed to load image: %s", SDL_GetError());
+            SDL_Log("Failed to set PauseScreen surfaces");
             for (int j = 0; j < i; j++) {
                 SDL_DestroySurface(pause_screen->surfaces->background_surfaces[j]);
                 pause_screen->surfaces->background_surfaces[j] = NULL;
@@ -398,9 +398,11 @@ static bool setPauseScreenButtons(PauseScreen* pause_screen) {
     Label* resume_label = NULL;
     if (!initLabel(&resume_label, (SDL_FRect) {.x = x, .y = y, .w = width, .h = height}, fill_color, style_data,
             resume_label_text_data)) {
+        SDL_Log("Failed to set PauseScreen Buttons");
         return false;
     }
     if (!initButton(&pause_screen->resume_button, resume_label, color_data)) {
+        SDL_Log("Failed to set PauseScreen Buttons");
         destroyLabel(&resume_label);
         return false;
     }
@@ -413,10 +415,12 @@ static bool setPauseScreenButtons(PauseScreen* pause_screen) {
     Label* last_checkpoint_label = NULL;
     if (!initLabel(&last_checkpoint_label, (SDL_FRect) {.x = x, .y = y + height + spacing, .w = width, .h = height},
             fill_color, style_data, last_checkpoint_label_text_data)) {
+        SDL_Log("Failed to set PauseScreen Buttons");
         destroyButton(&pause_screen->resume_button);
         return false;
     }
     if (!initButton(&pause_screen->last_checkpoint_button, last_checkpoint_label, color_data)) {
+        SDL_Log("Failed to set PauseScreen Buttons");
         destroyButton(&pause_screen->resume_button);
         destroyLabel(&last_checkpoint_label);
         return false;
@@ -430,11 +434,13 @@ static bool setPauseScreenButtons(PauseScreen* pause_screen) {
     Label* restart_level_label = NULL;
     if (!initLabel(&restart_level_label, (SDL_FRect) {.x = x, .y = y + (height + spacing) * 2, .w = width, .h = height},
             fill_color, style_data, restart_level_label_text_data)) {
+        SDL_Log("Failed to set PauseScreen Buttons");
         destroyButton(&pause_screen->resume_button);
         destroyButton(&pause_screen->last_checkpoint_button);
         return false;
     }
     if (!initButton(&pause_screen->restart_level_button, restart_level_label, color_data)) {
+        SDL_Log("Failed to set PauseScreen Buttons");
         destroyButton(&pause_screen->resume_button);
         destroyButton(&pause_screen->last_checkpoint_button);
         destroyLabel(&restart_level_label);
@@ -448,16 +454,19 @@ static bool setPauseScreenButtons(PauseScreen* pause_screen) {
     Label* settings_label = NULL;
     if (!initLabel(&settings_label, (SDL_FRect) {.x = x, .y = y + (height + spacing) * 3, .w = width, .h = height},
             fill_color, style_data, settings_label_text_data)) {
+        SDL_Log("Failed to set PauseScreen Buttons");
         destroyButton(&pause_screen->resume_button);
         destroyButton(&pause_screen->last_checkpoint_button);
         destroyButton(&pause_screen->restart_level_button);
         return false;
     }
     if (!initButton(&pause_screen->settings_button, settings_label, color_data)) {
+        SDL_Log("Failed to set PauseScreen Buttons");
         destroyButton(&pause_screen->resume_button);
         destroyButton(&pause_screen->last_checkpoint_button);
         destroyButton(&pause_screen->restart_level_button);
         destroyLabel(&settings_label);
+        return false;
     }
     //Exit button
     LabelTextData exit_text_data;
@@ -467,6 +476,7 @@ static bool setPauseScreenButtons(PauseScreen* pause_screen) {
     Label* exit_label = NULL;
     if (!initLabel(&exit_label, (SDL_FRect) {.x = x, .y = y + (height + spacing) * 4, .w = width, .h = height},
             fill_color, style_data, exit_text_data)) {
+        SDL_Log("Failed to set PauseScreen Buttons");
         destroyButton(&pause_screen->resume_button);
         destroyButton(&pause_screen->last_checkpoint_button);
         destroyButton(&pause_screen->restart_level_button);
@@ -474,6 +484,7 @@ static bool setPauseScreenButtons(PauseScreen* pause_screen) {
         return false;
     }
     if (!initButton(&pause_screen->exit_button, exit_label, color_data)) {
+        SDL_Log("Failed to set PauseScreen Buttons");
         destroyButton(&pause_screen->resume_button);
         destroyButton(&pause_screen->last_checkpoint_button);
         destroyButton(&pause_screen->restart_level_button);

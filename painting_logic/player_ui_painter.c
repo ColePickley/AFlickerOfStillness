@@ -1,6 +1,5 @@
 #include "player_ui_painter.h"
 
-#include <stdio.h>
 #include <stdlib.h>
 #include "painter.h"
 #include "../functions.h"
@@ -37,7 +36,7 @@ static int setWeaponSurfaces(PlayerUIPainter* ui_painter);
 bool initPlayerUIPainter(PlayerUIPainter** ui_painter, GameData* game_data) {
     *ui_painter = malloc(sizeof(PlayerUIPainter));
     if (*ui_painter == NULL) {
-        printf("Failed to allocate player UI painter");
+        SDL_Log("Failed to allocate player UI painter");
         return false;
     }
     for (int i = 0; i < MAX_NUM_WEAPON_TEXTURES; i++) {
@@ -53,13 +52,13 @@ bool initPlayerUIPainter(PlayerUIPainter** ui_painter, GameData* game_data) {
     (*ui_painter)->mag_surface = NULL;
     (*ui_painter)->mag_texture = NULL;
     if (!setUISurfaces(*ui_painter)) {
-        printf("Failed to set player UI surfaces\n");
+        SDL_Log("Failed to set player UI surfaces\n");
         destroyPlayerUIPainter(ui_painter);
         return false;
     }
     (*ui_painter)->num_weapon_textures = setWeaponSurfaces(*ui_painter);
     if ((*ui_painter)->num_weapon_textures == 0) {
-        printf("Failed to set player UI weapon surfaces\n");
+        SDL_Log("Failed to set player UI weapon surfaces\n");
         destroyPlayerUIPainter(ui_painter);
         return false;
     }
@@ -327,12 +326,12 @@ static void paintBottomLeftCorner(const PlayerUIPainter* ui_painter, SDL_Rendere
     char ammo_text[6] = {'\0'};
     char mag_text[6] = {'\0'};
     if (player->primary_weapon == NULL) {
-        snprintf(ammo_text, sizeof(ammo_text), "%02d/%02d", 0, 0);
-        snprintf(mag_text, sizeof(mag_text), "%02d/%02d", 0, 0);
+        SDL_snprintf(ammo_text, sizeof(ammo_text), "%02d/%02d", 0, 0);
+        SDL_snprintf(mag_text, sizeof(mag_text), "%02d/%02d", 0, 0);
     } else {
-        snprintf(ammo_text, sizeof(ammo_text), "%02d/%02d", player->primary_weapon->ammo_count,
+        SDL_snprintf(ammo_text, sizeof(ammo_text), "%02d/%02d", player->primary_weapon->ammo_count,
             player->primary_weapon->max_ammo_count);
-        snprintf(mag_text, sizeof(mag_text), "%02d/%02d", player->primary_weapon->mag_count,
+        SDL_snprintf(mag_text, sizeof(mag_text), "%02d/%02d", player->primary_weapon->mag_count,
             player->primary_weapon->max_mag_count);
     }
     paintText(renderer, ammo_text, (SDL_FPoint) {.x = 110.0f, .y = WINDOW_HEIGHT - 195.0f}, 90.0f,
@@ -505,12 +504,12 @@ static int setWeaponSurfaces(PlayerUIPainter* ui_painter) {
     ui_painter->num_weapon_textures = 0;
     for (int i = 0; i < num_files; i++) {
         char surface_index_str[3];
-        snprintf(surface_index_str, sizeof(surface_index_str), "%.2s", files[i]);
+        SDL_snprintf(surface_index_str, sizeof(surface_index_str), "%.2s", files[i]);
         char* end_ptr;
         const long surface_index = strtol(surface_index_str, &end_ptr, 10);
         if (end_ptr == surface_index_str || *end_ptr != '\0' || surface_index < 0 ||
                 surface_index >= min(num_files, MAX_NUM_WEAPON_TEXTURES)) {
-            printf("Invalid texture index.\n");
+            SDL_Log("Invalid texture index.\n");
             SDL_free(files);
             return 0;
         }

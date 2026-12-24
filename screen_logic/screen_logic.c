@@ -1,6 +1,5 @@
 #include "screen_logic.h"
 
-#include <stdio.h>
 #include <stdlib.h>
 #include "../file_handling/save_handling.h"
 #include "../file_handling/map_reader.h"
@@ -76,57 +75,21 @@ static bool loadScreenChangeFromDeathScreen(ScreenData* screen_data, SDL_Rendere
  */
 
 bool initScreenData(ScreenData** screen_data, SDL_Renderer* renderer, const UserData* user_data) {
+    if (screen_data == NULL) {
+        SDL_Log("Failed to initialize ScreenData: ScreenData is NULL");
+        return false;
+    }
+
     *screen_data = malloc(sizeof(ScreenData));
     if (*screen_data == NULL) {
-        printf("Failed to allocate screen data!\n");
+        SDL_Log("Failed to allocate ScreenData");
+        SDL_Log("Failed to initialize ScreenData");
         return false;
     }
 
     (*screen_data)->current_screen = START_SCREEN;
     (*screen_data)->prev_screen = START_SCREEN;
     (*screen_data)->next_screen = NO_CHANGE;
-
-    if (!initStartScreen(&(*screen_data)->start_screen)) {
-        free(*screen_data);
-        *screen_data = NULL;
-        return false;
-    }
-    if (!setStartScreenTextures((*screen_data)->start_screen, renderer)) {
-        destroyStartScreen(&(*screen_data)->start_screen);
-        free(*screen_data);
-        *screen_data = NULL;
-        return false;
-    }
-
-    if (!initSavesScreen(&(*screen_data)->saves_screen)) {
-        destroyStartScreen(&(*screen_data)->start_screen);
-        free(*screen_data);
-        *screen_data = NULL;
-        return false;
-    }
-    if (!setSavesScreenTextures((*screen_data)->saves_screen, renderer)) {
-        destroyStartScreen(&(*screen_data)->start_screen);
-        destroySavesScreen(&(*screen_data)->saves_screen);
-        free(*screen_data);
-        *screen_data = NULL;
-        return false;
-    }
-
-    if (!initSettingsScreen(&(*screen_data)->settings_screen, user_data, (*screen_data)->prev_screen)) {
-        destroyStartScreen(&(*screen_data)->start_screen);
-        destroySavesScreen(&(*screen_data)->saves_screen);
-        free(*screen_data);
-        *screen_data = NULL;
-        return false;
-    }
-    if (!setSettingsScreenTextures((*screen_data)->settings_screen, renderer)) {
-        destroyStartScreen(&(*screen_data)->start_screen);
-        destroySavesScreen(&(*screen_data)->saves_screen);
-        destroySettingsScreen(&(*screen_data)->settings_screen);
-        free(*screen_data);
-        *screen_data = NULL;
-        return false;
-    }
 
     (*screen_data)->pause_screen = NULL;
     (*screen_data)->game_screen = NULL;
@@ -138,6 +101,40 @@ bool initScreenData(ScreenData** screen_data, SDL_Renderer* renderer, const User
     (*screen_data)->is_loading_in_background = false;
     (*screen_data)->active_async_task = NULL;
     (*screen_data)->bg_thread = NULL;
+
+    if (!initStartScreen(&(*screen_data)->start_screen)) {
+        SDL_Log("Failed to initialize ScreenData");
+        destroyScreenData(screen_data);
+        return false;
+    }
+    if (!setStartScreenTextures((*screen_data)->start_screen, renderer)) {
+        SDL_Log("Failed to initialize ScreenData");
+        destroyScreenData(screen_data);
+        return false;
+    }
+
+    if (!initSavesScreen(&(*screen_data)->saves_screen)) {
+        SDL_Log("Failed to initialize ScreenData");
+        destroyScreenData(screen_data);
+        return false;
+    }
+    if (!setSavesScreenTextures((*screen_data)->saves_screen, renderer)) {
+        SDL_Log("Failed to initialize ScreenData");
+        destroyScreenData(screen_data);
+        return false;
+    }
+
+    if (!initSettingsScreen(&(*screen_data)->settings_screen, user_data, (*screen_data)->prev_screen)) {
+        SDL_Log("Failed to initialize ScreenData");
+        destroyScreenData(screen_data);
+        return false;
+    }
+    if (!setSettingsScreenTextures((*screen_data)->settings_screen, renderer)) {
+        SDL_Log("Failed to initialize ScreenData");
+        destroyScreenData(screen_data);
+        return false;
+    }
+
     return true;
 }
 
@@ -184,7 +181,7 @@ void changeScreen(ScreenData* screen_data, const ScreenChange screen_change, SDL
 
     ThreadLoadingData* args = malloc(sizeof(ThreadLoadingData));
     if (args == NULL) {
-        printf("Failed to allocate thread loading data.\n");
+        SDL_Log("Failed to allocate ThreadLoadingData.");
         screen_data->is_loading_game = false;
         screen_data->next_screen = NO_CHANGE;
         return;
@@ -486,7 +483,7 @@ static int asyncScreenChange(void* data) {
             break;
     }
     if (!args->screen_change_successful) {
-        printf("Error completing asynchronous screen change.\n");
+        SDL_Log("Error completing asynchronous screen change.");
     }
     SDL_SetAtomicInt(&args->is_done, 1);
     return 0;
@@ -645,7 +642,7 @@ static bool loadScreenTextures(ScreenData* screen_data, SDL_Renderer* renderer, 
             break;
     }
     if (!success) {
-        printf("Error loading screen textures\n");
+        SDL_Log("Error loading screen textures");
     }
     return success;
 }

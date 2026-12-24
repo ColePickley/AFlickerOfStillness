@@ -1,6 +1,5 @@
 #include "label.h"
 
-#include <stdio.h>
 #include <stdlib.h>
 #include "stb_truetype.h"
 #include "painter.h"
@@ -44,18 +43,22 @@ static float getLineWidth(const char line[MAX_NUM_CHARS_PER_LINE], float scale, 
 bool initLabel(Label** label, const SDL_FRect rect, const SDL_Color fill_color, const LabelStyleData style_data,
         const LabelTextData text_data) {
     if (rect.x < 0 || rect.y < 0 || rect.x > WINDOW_WIDTH || rect.y > WINDOW_HEIGHT || rect.w <= 0 || rect.h <= 0) {
+        SDL_Log("Failed to initialize Label: Invalid rect values");
         return false;
     }
     if (style_data.bevel_radius < 0 || style_data.border_thickness < 0) {
+        SDL_Log("Failed to initialize Label: Invalid style_data values");
         return false;
     }
     if (text_data.num_lines < 0 || text_data.num_lines > MAX_NUM_LINES || text_data.font_size < 0) {
+        SDL_Log("Failed to initialize Label: Invalid text_data values");
         return false;
     }
     
     *label = malloc(sizeof(Label));
     if (*label == NULL) {
-        printf("Error allocating label\n");
+        SDL_Log("Failed to allocate Label");
+        SDL_Log("Failed to initialize Label");
         return false;
     }
     (*label)->rect = rect;
@@ -86,11 +89,12 @@ bool setLabelTextData(LabelTextData* text_data, const char* text, const int font
     if ((vertical_text_alignment != ALIGN_TOP && vertical_text_alignment != ALIGN_CENTER &&
             vertical_text_alignment != ALIGN_BOTTOM) || (horizontal_text_alignment != ALIGN_LEFT &&
             horizontal_text_alignment != ALIGN_CENTER && horizontal_text_alignment != ALIGN_RIGHT)) {
+        SDL_Log("Failed to set LabelTextData: Invalid text alignment");
         return false;
     }
     text_data->num_lines = getNumLines(text);
     if (text_data->num_lines > MAX_NUM_LINES) {
-        printf("Error setting LabelTextData: %d > MAX_NUM_LINES = %d\n", text_data->num_lines, MAX_NUM_LINES);
+        SDL_Log("Error setting LabelTextData: %d > MAX_NUM_LINES = %d\n", text_data->num_lines, MAX_NUM_LINES);
         return false;
     }
     text_data->font = font;

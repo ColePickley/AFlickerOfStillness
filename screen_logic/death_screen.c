@@ -1,6 +1,5 @@
 #include "death_screen.h"
 
-#include <stdio.h>
 #include <stdlib.h>
 #include "../file_handling/map_reader.h"
 #include "../file_handling/save_handling.h"
@@ -21,43 +20,21 @@ static bool setDeathScreenButtons(DeathScreen* death_screen);
  */
 
 bool initDeathScreen(DeathScreen** death_screen, SDL_Renderer* renderer) {
-    if (death_screen == NULL) return false;
+    if (death_screen == NULL) {
+        SDL_Log("Failed to initialize DeathScreen: DeathScreen is NULL");
+        return false;
+    }
+
     *death_screen = malloc(sizeof(DeathScreen));
     if (*death_screen == NULL) {
-        printf("Failed to allocate Death Screen\n");
+        SDL_Log("Failed to allocate DeathScreen");
+        SDL_Log("Failed to initialize DeathScreen");
         return false;
     }
 
-    (*death_screen)->background_surface = SDL_CreateSurface(WINDOW_WIDTH, WINDOW_HEIGHT,
-        SDL_PIXELFORMAT_RGBA8888);
-    if ((*death_screen)->background_surface == NULL) {
-        printf("Failed to allocate background surface\n");
-        free(*death_screen);
-        *death_screen = NULL;
-        return false;
-    }
-
-    (*death_screen)->background_renderer = SDL_CreateSoftwareRenderer((*death_screen)->background_surface);
-    if ((*death_screen)->background_renderer == NULL) {
-        printf("Failed to create background renderer\n");
-        SDL_DestroySurface((*death_screen)->background_surface);
-        free(*death_screen);
-        *death_screen = NULL;
-        return false;
-    }
-    SDL_SetRenderDrawBlendMode((*death_screen)->background_renderer, SDL_BLENDMODE_BLEND);
-
-    (*death_screen)->background_texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA8888,
-        SDL_TEXTUREACCESS_STREAMING, WINDOW_WIDTH, WINDOW_HEIGHT);
-    if ((*death_screen)->background_texture == NULL) {
-        printf("Failed to create background texture\n");
-        SDL_DestroyRenderer((*death_screen)->background_renderer);
-        SDL_DestroySurface((*death_screen)->background_surface);
-        free(*death_screen);
-        *death_screen = NULL;
-        return false;
-    }
-    SDL_SetTextureBlendMode((*death_screen)->background_texture, SDL_BLENDMODE_BLEND);
+    (*death_screen)->background_surface = NULL;
+    (*death_screen)->background_renderer = NULL;
+    (*death_screen)->background_texture = NULL;
 
     (*death_screen)->last_points_1[0] = (SDL_FPoint) {.x = 0.0f, .y = 0.0f};
     (*death_screen)->last_points_1[1] = (SDL_FPoint) {.x = WINDOW_WIDTH, .y = 0.0f};
@@ -67,33 +44,63 @@ bool initDeathScreen(DeathScreen** death_screen, SDL_Renderer* renderer) {
     (*death_screen)->last_points_2[1] = (SDL_FPoint) {.x = WINDOW_WIDTH, .y = 0.0f};
     (*death_screen)->last_points_2[2] = (SDL_FPoint) {.x = WINDOW_WIDTH, .y = WINDOW_HEIGHT};
     (*death_screen)->last_points_2[3] = (SDL_FPoint) {.x = 0.0f, .y = WINDOW_HEIGHT};
+
     (*death_screen)->do_entrance_animation = false;
     (*death_screen)->last_paint_time = 0;
+
+    (*death_screen)->background_surface = SDL_CreateSurface(WINDOW_WIDTH, WINDOW_HEIGHT,
+        SDL_PIXELFORMAT_RGBA8888);
+    if ((*death_screen)->background_surface == NULL) {
+        SDL_Log("Failed to initialize DeathScreen");
+        destroyDeathScreen(death_screen);
+        return false;
+    }
+
+    (*death_screen)->background_renderer = SDL_CreateSoftwareRenderer((*death_screen)->background_surface);
+    if ((*death_screen)->background_renderer == NULL) {
+        SDL_Log("Failed to initialize DeathScreen");
+        destroyDeathScreen(death_screen);
+        return false;
+    }
+    SDL_SetRenderDrawBlendMode((*death_screen)->background_renderer, SDL_BLENDMODE_BLEND);
+
+    (*death_screen)->background_texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA8888,
+        SDL_TEXTUREACCESS_STREAMING, WINDOW_WIDTH, WINDOW_HEIGHT);
+    if ((*death_screen)->background_texture == NULL) {
+        SDL_Log("Failed to initialize DeathScreen");
+        destroyDeathScreen(death_screen);
+        return false;
+    }
+    SDL_SetTextureBlendMode((*death_screen)->background_texture, SDL_BLENDMODE_BLEND);
+
     if (!setDeathScreenLabel(*death_screen)) {
-        SDL_DestroyRenderer((*death_screen)->background_renderer);
-        SDL_DestroyTexture((*death_screen)->background_texture);
-        SDL_DestroySurface((*death_screen)->background_surface);
-        free(*death_screen);
-        *death_screen = NULL;
+        SDL_Log("Failed to initialize DeathScreen");
+        destroyDeathScreen(death_screen);
         return false;
     }
     if (!setDeathScreenButtons(*death_screen)) {
-        SDL_DestroyRenderer((*death_screen)->background_renderer);
-        SDL_DestroyTexture((*death_screen)->background_texture);
-        SDL_DestroySurface((*death_screen)->background_surface);
-        destroyLabel(&(*death_screen)->game_over_label);
-        free(*death_screen);
-        *death_screen = NULL;
+        SDL_Log("Failed to initialize DeathScreen");
+        destroyDeathScreen(death_screen);
         return false;
     }
+
     return true;
 }
 
 void destroyDeathScreen(DeathScreen** death_screen) {
     if (death_screen == NULL || *death_screen == NULL) return;
-    SDL_DestroyRenderer((*death_screen)->background_renderer);
-    SDL_DestroyTexture((*death_screen)->background_texture);
-    SDL_DestroySurface((*death_screen)->background_surface);
+    if ((*death_screen)->background_renderer != NULL) {
+        SDL_DestroyRenderer((*death_screen)->background_renderer);
+        (*death_screen)->background_renderer = NULL;
+    }
+    if ((*death_screen)->background_surface != NULL) {
+        SDL_DestroySurface((*death_screen)->background_surface);
+        (*death_screen)->background_surface = NULL;
+    }
+    if ((*death_screen)->background_texture != NULL) {
+        SDL_DestroyTexture((*death_screen)->background_texture);
+        (*death_screen)->background_texture = NULL;
+    }
     destroyLabel(&(*death_screen)->game_over_label);
     destroyButton(&(*death_screen)->last_checkpoint_button);
     destroyButton(&(*death_screen)->exit_button);
@@ -432,8 +439,13 @@ static bool setDeathScreenLabel(DeathScreen* death_screen) {
     const char* play_label_text = "GAME OVER";
     setLabelTextData(&resume_label_text_data, play_label_text, FONT_KLARISSA, font_size, line_spacing,
         vertical_text_margin, horizontal_text_margin, vertical_text_alignment, horizontal_text_alignment, text_color);
-    return initLabel(&death_screen->game_over_label, (SDL_FRect) {.x = x, .y = y, .w = width, .h = height}, fill_color,
-        style_data, resume_label_text_data);
+    if (!initLabel(&death_screen->game_over_label, (SDL_FRect) {.x = x, .y = y, .w = width, .h = height}, fill_color,
+            style_data, resume_label_text_data)) {
+        SDL_Log("Failed to initialize DeathScreen Labels");
+        return false;
+    }
+
+    return true;
 }
 
 static bool setDeathScreenButtons(DeathScreen* death_screen) {
@@ -473,9 +485,11 @@ static bool setDeathScreenButtons(DeathScreen* death_screen) {
     Label* last_checkpoint_label = NULL;
     if (!initLabel(&last_checkpoint_label, (SDL_FRect) {.x = x, .y = y + height + spacing, .w = width, .h = height},
             fill_color, style_data, last_checkpoint_label_text_data)) {
+        SDL_Log("Failed to initialize DeathScreen Buttons");
         return false;
     }
     if (!initButton(&death_screen->last_checkpoint_button, last_checkpoint_label, color_data)) {
+        SDL_Log("Failed to initialize DeathScreen Buttons");
         destroyLabel(&last_checkpoint_label);
         return false;
     }
@@ -488,10 +502,12 @@ static bool setDeathScreenButtons(DeathScreen* death_screen) {
     Label* restart_level_label = NULL;
     if (!initLabel(&restart_level_label, (SDL_FRect) {.x = x, .y = y + (height + spacing) * 2, .w = width, .h = height},
             fill_color, style_data, restart_level_label_text_data)) {
+        SDL_Log("Failed to initialize DeathScreen Buttons");
         destroyButton(&death_screen->last_checkpoint_button);
         return false;
     }
     if (!initButton(&death_screen->restart_level_button, restart_level_label, color_data)) {
+        SDL_Log("Failed to initialize DeathScreen Buttons");
         destroyButton(&death_screen->last_checkpoint_button);
         destroyLabel(&restart_level_label);
         return false;
@@ -504,11 +520,13 @@ static bool setDeathScreenButtons(DeathScreen* death_screen) {
     Label* settings_label = NULL;
     if (!initLabel(&settings_label, (SDL_FRect) {.x = x, .y = y + (height + spacing) * 3, .w = width, .h = height},
             fill_color, style_data, settings_label_text_data)) {
+        SDL_Log("Failed to initialize DeathScreen Buttons");
         destroyButton(&death_screen->last_checkpoint_button);
         destroyButton(&death_screen->restart_level_button);
         return false;
     }
     if (!initButton(&death_screen->settings_button, settings_label, color_data)) {
+        SDL_Log("Failed to initialize DeathScreen Buttons");
         destroyButton(&death_screen->last_checkpoint_button);
         destroyButton(&death_screen->restart_level_button);
         destroyLabel(&settings_label);
@@ -522,12 +540,14 @@ static bool setDeathScreenButtons(DeathScreen* death_screen) {
     Label* exit_label = NULL;
     if (!initLabel(&exit_label, (SDL_FRect) {.x = x, .y = y + (height + spacing) * 4, .w = width, .h = height},
             fill_color, style_data, exit_text_data)) {
+        SDL_Log("Failed to initialize DeathScreen Buttons");
         destroyButton(&death_screen->last_checkpoint_button);
         destroyButton(&death_screen->restart_level_button);
         destroyButton(&death_screen->settings_button);
         return false;
     }
     if (!initButton(&death_screen->exit_button, exit_label, color_data)) {
+        SDL_Log("Failed to initialize DeathScreen Buttons");
         destroyButton(&death_screen->last_checkpoint_button);
         destroyButton(&death_screen->restart_level_button);
         destroyButton(&death_screen->settings_button);
