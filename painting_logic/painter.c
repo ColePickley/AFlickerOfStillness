@@ -13,12 +13,19 @@ uint8_t* g_font_buffer_pixeloid;
 stbtt_fontinfo g_font_pixeloid;
 
 bool initPainter(void) {
+    // get directory
+    const char* base_path = SDL_GetBasePath();
+    if (!base_path) {
+        SDL_Log("Could not determine base path: %s", SDL_GetError());
+        return false;
+    }
 
     /*
      * Klarissa
      */
 
-    const char* font_path_1 = "fonts/klarissa.regular.ttf";
+    char font_path_1[512];
+    SDL_snprintf(font_path_1, sizeof(font_path_1), "%sfonts/fonts/klarissa.regular.ttf", base_path);
     SDL_IOStream* font_file_1 = SDL_IOFromFile(font_path_1, "rb");
     if (!font_file_1) {
         SDL_Log("Failed to open g_font file: %s", font_path_1);
@@ -68,7 +75,8 @@ bool initPainter(void) {
      * Cariopixel
      */
 
-    const char* font_path_2 = "fonts/pixeloid.sans-bold.ttf";
+    char font_path_2[512];
+    SDL_snprintf(font_path_2, sizeof(font_path_2), "%sfonts/pixeloid.sans-bold.ttf", base_path);
     SDL_IOStream* font_file_2 = SDL_IOFromFile(font_path_2, "rb");
     if (!font_file_2) {
         SDL_Log("Failed to open g_font file: %s", font_path_2);

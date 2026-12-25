@@ -20,7 +20,9 @@ typedef struct {
     SDL_FPoint last_points_2[4];
 }DeathScreen;
 
-bool initDeathScreen(DeathScreen** death_screen, SDL_Renderer* renderer);
+bool initDeathScreen(DeathScreen** death_screen);
+
+bool setDeathScreenTextures(DeathScreen* death_screen, SDL_Renderer* renderer);
 
 void destroyDeathScreen(DeathScreen** death_screen);
 

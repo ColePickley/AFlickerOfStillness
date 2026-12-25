@@ -1,5 +1,6 @@
 #include <stdint.h>
 #include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <SDL3/SDL.h>
 
@@ -146,15 +147,15 @@ int main(void) {
         if (user_data->frame_rate_cap < 0) user_data->frame_rate_cap = 30;
         const double target_frame_rate = 1.0 / user_data->frame_rate_cap;
         if (time_elapsed < target_frame_rate) {
-            const uint32_t delay_ms = (uint32_t)((target_frame_rate - time_elapsed) * 1000.0);
+            const uint32_t delay_ms = (uint32_t) ((target_frame_rate - time_elapsed) * 1000.0);
             SDL_Delay(delay_ms);
         }
         frame_count++;
         if (frame_count >= 15) {
             end_time = SDL_GetPerformanceCounter();
             time_elapsed = (double) (end_time - start_time) / (double) SDL_GetPerformanceFrequency();
-            // printf("\rFPS: %.2f | Cap: %d", 1.0 / time_elapsed, user_data->frame_rate_cap);
-            // fflush(stdout);
+            printf("\rFPS: %.2f | Cap: %d", 1.0 / time_elapsed, user_data->frame_rate_cap);
+            fflush(stdout);
             frame_count = 0;
         }
     }

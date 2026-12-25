@@ -34,7 +34,7 @@ typedef struct {
 
 bool initPauseScreen(PauseScreen** pause_screen);
 
-bool setPauseScreenTextures(PauseScreen* pause_screen, SDL_Renderer* renderer);
+bool setPauseScreenTextures(const PauseScreen* pause_screen, SDL_Renderer* renderer);
 
 void destroyPauseScreen(PauseScreen** pause_screen);
 

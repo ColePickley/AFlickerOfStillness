@@ -48,19 +48,19 @@ bool initSettingsScreen(SettingsScreen** settings_screen, const UserData* user_d
 
     (*settings_screen)->surfaces = malloc(sizeof(SettingsScreenSurfaces));
     if ((*settings_screen)->surfaces == NULL) {
-        free(*settings_screen);
-        *settings_screen = NULL;
         SDL_Log("Failed to allocate SettingsScreenSurfaces");
         SDL_Log("Failed to initialize SettingsScreen");
+        free(*settings_screen);
+        *settings_screen = NULL;
         return false;
     }
     (*settings_screen)->textures = malloc(sizeof(SettingsScreenTextures));
     if ((*settings_screen)->textures == NULL) {
+        SDL_Log("Failed to allocate SettingsScreenTextures");
+        SDL_Log("Failed to initialize SettingsScreen");
         free((*settings_screen)->surfaces);
         free(*settings_screen);
         *settings_screen = NULL;
-        SDL_Log("Failed to allocate SettingsScreenTextures");
-        SDL_Log("Failed to initialize SettingsScreen");
         return false;
     }
 
@@ -97,7 +97,6 @@ bool initSettingsScreen(SettingsScreen** settings_screen, const UserData* user_d
         destroySettingsScreen(settings_screen);
         return false;
     }
-
     setSettingsScreenRects(*settings_screen);
 
     (*settings_screen)->last_paint_time = 0;
@@ -132,7 +131,7 @@ bool setSettingsScreenTextures(const SettingsScreen* settings_screen, SDL_Render
 }
 
 void destroySettingsScreen(SettingsScreen** settings_screen) {
-    if (*settings_screen == NULL) return;
+    if (settings_screen == NULL || *settings_screen == NULL) return;
     destroyLabel(&(*settings_screen)->settings_label);
     destroyLabel(&(*settings_screen)->fps_label);
     destroyLabel(&(*settings_screen)->graphics_quality_label);

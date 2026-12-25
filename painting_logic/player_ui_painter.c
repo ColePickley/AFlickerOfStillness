@@ -34,11 +34,17 @@ static int setWeaponSurfaces(PlayerUIPainter* ui_painter);
  */
 
 bool initPlayerUIPainter(PlayerUIPainter** ui_painter, GameData* game_data) {
+    if (ui_painter == NULL) {
+        SDL_Log("Failed to initialize PlayerUIPainter: Invalid pointer.");
+        return false;
+    }
+
     *ui_painter = malloc(sizeof(PlayerUIPainter));
     if (*ui_painter == NULL) {
         SDL_Log("Failed to allocate player UI painter");
         return false;
     }
+
     for (int i = 0; i < MAX_NUM_WEAPON_TEXTURES; i++) {
         (*ui_painter)->weapon_surfaces[i] = NULL;
         (*ui_painter)->weapon_textures[i] = NULL;
@@ -51,6 +57,7 @@ bool initPlayerUIPainter(PlayerUIPainter** ui_painter, GameData* game_data) {
     (*ui_painter)->ammo_texture = NULL;
     (*ui_painter)->mag_surface = NULL;
     (*ui_painter)->mag_texture = NULL;
+
     if (!setUISurfaces(*ui_painter)) {
         SDL_Log("Failed to set player UI surfaces\n");
         destroyPlayerUIPainter(ui_painter);
@@ -79,8 +86,8 @@ bool setPlayerUIPainterTextures(PlayerUIPainter* ui_painter, SDL_Renderer* rende
     SDL_Texture* mag_texture = SDL_CreateTextureFromSurface(renderer, ui_painter->mag_surface);
     if (!mag_texture) {
         SDL_Log("Failed to create texture: %s", SDL_GetError());
-        SDL_DestroyTexture(ammo_texture);
-        ammo_texture = NULL;
+        SDL_DestroyTexture(ui_painter->ammo_texture);
+        ui_painter->ammo_texture = NULL;
         return false;
     }
     SDL_SetTextureScaleMode(mag_texture, SDL_SCALEMODE_NEAREST);
@@ -91,8 +98,10 @@ bool setPlayerUIPainterTextures(PlayerUIPainter* ui_painter, SDL_Renderer* rende
         SDL_Texture* texture = SDL_CreateTextureFromSurface(renderer, ui_painter->weapon_surfaces[i]);
         if (!texture) {
             SDL_Log("Failed to create texture: %s", SDL_GetError());
-            SDL_DestroyTexture(ammo_texture);
-            SDL_DestroyTexture(mag_texture);
+            SDL_DestroyTexture(ui_painter->ammo_texture);
+            ui_painter->ammo_texture = NULL;
+            SDL_DestroyTexture(ui_painter->mag_texture);
+            ui_painter->mag_texture = NULL;
             for (int j = 0; j < i; j++) {
                 SDL_DestroyTexture(ui_painter->weapon_textures[j]);
                 ui_painter->weapon_textures[j] = NULL;
@@ -422,11 +431,22 @@ static void paintKeys(PlayerUIPainter* ui_painter, SDL_Renderer* renderer, const
 }
 
 static bool setUISurfaces(PlayerUIPainter* ui_painter) {
+    // get directory
+    const char* base_path = SDL_GetBasePath();
+    if (!base_path) {
+        SDL_Log("Could not determine base path: %s", SDL_GetError());
+        return false;
+    }
+    char target_dir[512];
+    SDL_snprintf(target_dir, sizeof(target_dir), "%sgame_data/textures/player_ui/hotbar/", base_path);
+
     /*
      * Ammo Surface
      */
 
-    SDL_Surface* ammo_surface = IMG_Load("game_data/textures/player_ui/hotbar/Ammo.png");
+    char ammo_dir[512];
+    SDL_snprintf(ammo_dir, sizeof(ammo_dir), "%sAmmo.png", target_dir);
+    SDL_Surface* ammo_surface = IMG_Load(ammo_dir);
     if (!ammo_surface) {
         SDL_Log("Failed to load image: %s", SDL_GetError());
         return false;
@@ -455,7 +475,9 @@ static bool setUISurfaces(PlayerUIPainter* ui_painter) {
      * Mag Surface
      */
 
-    SDL_Surface* mag_surface = IMG_Load("game_data/textures/player_ui/hotbar/Magazine.png");
+    char mag_dir[512];
+    SDL_snprintf(mag_dir, sizeof(mag_dir), "%sAmmo.png", target_dir);
+    SDL_Surface* mag_surface = IMG_Load(mag_dir);
     if (!mag_surface) {
         SDL_Log("Failed to load image: %s", SDL_GetError());
         SDL_DestroySurface(ui_painter->ammo_surface);

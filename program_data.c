@@ -5,9 +5,14 @@
 #include "functions.h"
 
 bool initGameData(GameData** game_data) {
+    if (game_data == NULL) {
+        SDL_Log("Failed to initialize GameData: GameData is NULL.");
+        return false;
+    }
+
     *game_data = malloc(sizeof(GameData));
     if (*game_data == NULL) {
-        SDL_Log("Failed to allocate game data.");
+        SDL_Log("Failed to allocate GameData.");
         return false;
     }
     (*game_data)->level_index = 0;
@@ -64,9 +69,14 @@ void destroyGameData(GameData** game_data) {
 }
 
 bool initUserData(UserData** user_data) {
+    if (user_data == NULL) {
+        SDL_Log("Failed to initialize UserData: UserData is NULL.");
+        return false;
+    }
+
     *user_data = malloc(sizeof(UserData));
     if (*user_data == NULL) {
-        SDL_Log("Failed to allocate user data.");
+        SDL_Log("Failed to allocate UserData.");
         return false;
     }
     (*user_data)->frame_rate_cap = 60;

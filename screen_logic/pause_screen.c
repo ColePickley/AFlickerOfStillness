@@ -39,14 +39,17 @@ bool initPauseScreen(PauseScreen** pause_screen) {
     if ((*pause_screen)->textures == NULL) {
         SDL_Log("Failed to allocate PauseScreenTextures.");
         SDL_Log("Failed to initialize PauseScreen.");
-        destroyPauseScreen(pause_screen);
+        free(*pause_screen);
+        *pause_screen = NULL;
         return false;
     }
     (*pause_screen)->surfaces = malloc(sizeof(PauseScreenSurfaces));
     if ((*pause_screen)->surfaces == NULL) {
         SDL_Log("Failed to allocate PauseScreenSurfaces.");
         SDL_Log("Failed to initialize PauseScreen.");
-        destroyPauseScreen(pause_screen);
+        free((*pause_screen)->textures);
+        free(*pause_screen);
+        *pause_screen = NULL;
         return false;
     }
 
@@ -78,17 +81,24 @@ bool initPauseScreen(PauseScreen** pause_screen) {
     return true;
 }
 
-bool setPauseScreenTextures(PauseScreen* pause_screen, SDL_Renderer* renderer) {
+bool setPauseScreenTextures(const PauseScreen* pause_screen, SDL_Renderer* renderer) {
     for (int i = 0; i < 24; i++) {
         pause_screen->textures->background_textures[i] =
             SDL_CreateTextureFromSurface(renderer, pause_screen->surfaces->background_surfaces[i]);
-        SDL_DestroySurface(pause_screen->surfaces->background_surfaces[i]);
-        pause_screen->surfaces->background_surfaces[i] = NULL;
         if (!pause_screen->textures->background_textures[i]) {
             SDL_Log("Failed to create texture: %s", SDL_GetError());
-            destroyPauseScreen(&pause_screen);
+            for (int j = 0; j < i; j++) {
+                SDL_DestroyTexture(pause_screen->textures->background_textures[j]);
+                pause_screen->textures->background_textures[j] = NULL;
+            }
+            for (int j = i; j < 24; j++) {
+                SDL_DestroySurface(pause_screen->surfaces->background_surfaces[j]);
+                pause_screen->surfaces->background_surfaces[j] = NULL;
+            }
             return false;
         }
+        SDL_DestroySurface(pause_screen->surfaces->background_surfaces[i]);
+        pause_screen->surfaces->background_surfaces[i] = NULL;
     }
     return true;
 }

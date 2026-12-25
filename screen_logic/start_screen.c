@@ -47,6 +47,10 @@ bool initStartScreen(StartScreen** start_screen) {
         SDL_Log("Failed to initialize StartScreen");
         return false;
     }
+    (*start_screen)->textures->background_texture = NULL;
+    (*start_screen)->textures->left_panel_texture = NULL;
+    (*start_screen)->textures->right_panel_texture = NULL;
+
     (*start_screen)->surfaces = malloc(sizeof(StartScreenSurfaces));
     if ((*start_screen)->surfaces == NULL) {
         free((*start_screen)->textures);
@@ -56,6 +60,17 @@ bool initStartScreen(StartScreen** start_screen) {
         SDL_Log("Failed to initialize StartScreen");
         return false;
     }
+    (*start_screen)->surfaces->background_surface = NULL;
+    (*start_screen)->surfaces->left_panel_surface = NULL;
+    (*start_screen)->surfaces->right_panel_surface = NULL;
+
+    (*start_screen)->left_panel_label = NULL;
+    (*start_screen)->right_panel_label = NULL;
+    (*start_screen)->game_label = NULL;
+
+    (*start_screen)->play_button = NULL;
+    (*start_screen)->settings_button = NULL;
+    (*start_screen)->exit_button = NULL;
 
     (*start_screen)->textures->background_texture = NULL;
     (*start_screen)->textures->left_panel_texture = NULL;
@@ -137,13 +152,13 @@ void destroyStartScreen(StartScreen** start_screen) {
     destroyButton(&(*start_screen)->exit_button);
 
     if ((*start_screen)->textures != NULL) {
-        if ((*start_screen)->textures->background_texture == NULL) {
+        if ((*start_screen)->textures->background_texture != NULL) {
             SDL_DestroyTexture((*start_screen)->textures->background_texture);
         }
-        if ((*start_screen)->textures->left_panel_texture == NULL) {
+        if ((*start_screen)->textures->left_panel_texture != NULL) {
             SDL_DestroyTexture((*start_screen)->textures->left_panel_texture);
         }
-        if ((*start_screen)->textures->right_panel_texture == NULL) {
+        if ((*start_screen)->textures->right_panel_texture != NULL) {
             SDL_DestroyTexture((*start_screen)->textures->right_panel_texture);
         }
         free((*start_screen)->textures);
@@ -151,13 +166,13 @@ void destroyStartScreen(StartScreen** start_screen) {
     }
 
     if ((*start_screen)->surfaces != NULL) {
-        if ((*start_screen)->surfaces->background_surface == NULL) {
+        if ((*start_screen)->surfaces->background_surface != NULL) {
             SDL_DestroySurface((*start_screen)->surfaces->background_surface);
         }
-        if ((*start_screen)->surfaces->left_panel_surface == NULL) {
+        if ((*start_screen)->surfaces->left_panel_surface != NULL) {
             SDL_DestroySurface((*start_screen)->surfaces->left_panel_surface);
         }
-        if ((*start_screen)->surfaces->right_panel_surface == NULL) {
+        if ((*start_screen)->surfaces->right_panel_surface != NULL) {
             SDL_DestroySurface((*start_screen)->surfaces->right_panel_surface);
         }
         free((*start_screen)->surfaces);

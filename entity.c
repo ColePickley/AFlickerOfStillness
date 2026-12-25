@@ -19,10 +19,15 @@ static bool setEntityData(Entity* entity);
  */
 
 bool initDefaultEntity(Entity** entity, const int texture_id, const double x, const double y) {
+    if (entity == NULL) {
+        SDL_Log("Failed to initialize Entity: Invalid pointer.");
+        return false;
+    }
     if (texture_id < 0 || texture_id >= MAX_NUM_ENTITY_TEXTURES) {
         SDL_Log("Failed to initialize default Entity: Invalid entity texture ID.");
         return false;
     }
+
     *entity = malloc(sizeof(Entity));
     if (*entity == NULL) {
         SDL_Log("Failed to allocate Entity.");
@@ -185,8 +190,18 @@ int enemyMeleeAttack(Entity* entity) {
 }
 
 static bool setEntityData(Entity* entity) {
+    // get directory
+    const char* base_path = SDL_GetBasePath();
+    if (!base_path) {
+        SDL_Log("Could not determine base path: %s", SDL_GetError());
+        return false;
+    }
+    char target_dir[512];
+    SDL_snprintf(target_dir, sizeof(target_dir), "%sgame_data/entity_info/entity_info.csv", base_path);
+
+    // retrieve file
     size_t file_size = 0;
-    char* file_data = SDL_LoadFile("game_data/entity_info/entity_info.csv", &file_size);
+    char* file_data = SDL_LoadFile(target_dir, &file_size);
     if (file_data == NULL) {
         SDL_Log("Error opening file: %s", SDL_GetError());
         return false;

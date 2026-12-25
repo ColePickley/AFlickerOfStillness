@@ -2,6 +2,7 @@
 
 #include <stdlib.h>
 #include <SDL3/SDL.h>
+#include <limits.h>
 
 static int getEntityId(int weapon_id);
 

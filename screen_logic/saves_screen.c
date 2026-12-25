@@ -38,21 +38,42 @@ bool initSavesScreen(SavesScreen** saves_screen) {
         return false;
     }
 
+    (*saves_screen)->left_panel_label = NULL;
+    (*saves_screen)->right_panel_label = NULL;
+    (*saves_screen)->select_save_label = NULL;
+    (*saves_screen)->saves_label = NULL;
+
+    (*saves_screen)->back_button = NULL;
+    (*saves_screen)->play_button = NULL;
+    for (int i = 0; i < 3; i++) (*saves_screen)->save_buttons[i] = NULL;
+    (*saves_screen)->delete_save_button = NULL;
+
     (*saves_screen)->surfaces = malloc(sizeof(SavesScreenSurfaces));
     if ((*saves_screen)->surfaces == NULL) {
         SDL_Log("Failed to allocate SavesScreenSurfaces.");
         SDL_Log("Failed to initialize SavesScreen.");
-        destroySavesScreen(saves_screen);
+        free(*saves_screen);
+        *saves_screen = NULL;
         return false;
     }
+    (*saves_screen)->surfaces->background_surface = NULL;
+    (*saves_screen)->surfaces->delete_save_surface = NULL;
+    (*saves_screen)->surfaces->left_panel_surface = NULL;
+    (*saves_screen)->surfaces->right_panel_surface = NULL;
 
     (*saves_screen)->textures = malloc(sizeof(SavesScreenTextures));
     if ((*saves_screen)->textures == NULL) {
         SDL_Log("Failed to allocate SavesScreenTextures.");
         SDL_Log("Failed to initialize SavesScreen.");
-        destroySavesScreen(saves_screen);
+        free((*saves_screen)->surfaces);
+        free(*saves_screen);
+        *saves_screen = NULL;
         return false;
     }
+    (*saves_screen)->textures->background_texture = NULL;
+    (*saves_screen)->textures->delete_save_texture = NULL;
+    (*saves_screen)->textures->left_panel_texture = NULL;
+    (*saves_screen)->textures->right_panel_texture = NULL;
 
     if (!setSavesScreenSurfaces(*saves_screen)) {
         SDL_Log("Failed to initialize SavesScreen.");
@@ -84,8 +105,11 @@ bool setSavesScreenTextures(const SavesScreen* saves_screen, SDL_Renderer* rende
     if (!saves_screen->textures->background_texture) {
         SDL_Log("Failed to create texture: %s", SDL_GetError());
         SDL_DestroySurface(saves_screen->surfaces->left_panel_surface);
+        saves_screen->surfaces->left_panel_surface = NULL;
         SDL_DestroySurface(saves_screen->surfaces->right_panel_surface);
+        saves_screen->surfaces->right_panel_surface = NULL;
         SDL_DestroySurface(saves_screen->surfaces->delete_save_surface);
+        saves_screen->surfaces->delete_save_surface = NULL;
         return false;
     }
 
@@ -96,8 +120,11 @@ bool setSavesScreenTextures(const SavesScreen* saves_screen, SDL_Renderer* rende
     if (!saves_screen->textures->left_panel_texture) {
         SDL_Log("Failed to create texture: %s", SDL_GetError());
         SDL_DestroySurface(saves_screen->surfaces->right_panel_surface);
+        saves_screen->surfaces->right_panel_surface = NULL;
         SDL_DestroySurface(saves_screen->surfaces->delete_save_surface);
+        saves_screen->surfaces->delete_save_surface = NULL;
         SDL_DestroyTexture(saves_screen->textures->background_texture);
+        saves_screen->textures->background_texture = NULL;
         return false;
     }
 
@@ -108,8 +135,11 @@ bool setSavesScreenTextures(const SavesScreen* saves_screen, SDL_Renderer* rende
     if (!saves_screen->textures->right_panel_texture) {
         SDL_Log("Failed to create texture: %s", SDL_GetError());
         SDL_DestroySurface(saves_screen->surfaces->delete_save_surface);
+        saves_screen->surfaces->delete_save_surface = NULL;
         SDL_DestroyTexture(saves_screen->textures->background_texture);
+        saves_screen->textures->background_texture = NULL;
         SDL_DestroyTexture(saves_screen->textures->left_panel_texture);
+        saves_screen->textures->left_panel_texture = NULL;
         return false;
     }
 
@@ -120,8 +150,11 @@ bool setSavesScreenTextures(const SavesScreen* saves_screen, SDL_Renderer* rende
     if (!saves_screen->textures->delete_save_texture) {
         SDL_Log("Failed to create texture: %s", SDL_GetError());
         SDL_DestroyTexture(saves_screen->textures->background_texture);
+        saves_screen->textures->background_texture = NULL;
         SDL_DestroyTexture(saves_screen->textures->left_panel_texture);
+        saves_screen->textures->left_panel_texture = NULL;
         SDL_DestroyTexture(saves_screen->textures->right_panel_texture);
+        saves_screen->textures->right_panel_texture = NULL;
         return false;
     }
 

@@ -42,6 +42,10 @@ static float getLineWidth(const char line[MAX_NUM_CHARS_PER_LINE], float scale, 
 
 bool initLabel(Label** label, const SDL_FRect rect, const SDL_Color fill_color, const LabelStyleData style_data,
         const LabelTextData text_data) {
+    if (label == NULL) {
+        SDL_Log("Failed to initialize Label: Invalid pointer.");
+        return false;
+    }
     if (rect.x < 0 || rect.y < 0 || rect.x > WINDOW_WIDTH || rect.y > WINDOW_HEIGHT || rect.w <= 0 || rect.h <= 0) {
         SDL_Log("Failed to initialize Label: Invalid rect values");
         return false;

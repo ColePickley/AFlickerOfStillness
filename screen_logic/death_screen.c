@@ -19,7 +19,7 @@ static bool setDeathScreenButtons(DeathScreen* death_screen);
  *----------------------------------------------------------------------------------------------------------------------
  */
 
-bool initDeathScreen(DeathScreen** death_screen, SDL_Renderer* renderer) {
+bool initDeathScreen(DeathScreen** death_screen) {
     if (death_screen == NULL) {
         SDL_Log("Failed to initialize DeathScreen: DeathScreen is NULL");
         return false;
@@ -36,17 +36,11 @@ bool initDeathScreen(DeathScreen** death_screen, SDL_Renderer* renderer) {
     (*death_screen)->background_renderer = NULL;
     (*death_screen)->background_texture = NULL;
 
-    (*death_screen)->last_points_1[0] = (SDL_FPoint) {.x = 0.0f, .y = 0.0f};
-    (*death_screen)->last_points_1[1] = (SDL_FPoint) {.x = WINDOW_WIDTH, .y = 0.0f};
-    (*death_screen)->last_points_1[2] = (SDL_FPoint) {.x = WINDOW_WIDTH, .y = WINDOW_HEIGHT};
-    (*death_screen)->last_points_1[3] = (SDL_FPoint) {.x = 0.0f, .y = WINDOW_HEIGHT};
-    (*death_screen)->last_points_2[0] = (SDL_FPoint) {.x = 0.0f, .y = 0.0f};
-    (*death_screen)->last_points_2[1] = (SDL_FPoint) {.x = WINDOW_WIDTH, .y = 0.0f};
-    (*death_screen)->last_points_2[2] = (SDL_FPoint) {.x = WINDOW_WIDTH, .y = WINDOW_HEIGHT};
-    (*death_screen)->last_points_2[3] = (SDL_FPoint) {.x = 0.0f, .y = WINDOW_HEIGHT};
-
-    (*death_screen)->do_entrance_animation = false;
-    (*death_screen)->last_paint_time = 0;
+    (*death_screen)->game_over_label = NULL;
+    (*death_screen)->last_checkpoint_button = NULL;
+    (*death_screen)->restart_level_button = NULL;
+    (*death_screen)->settings_button = NULL;
+    (*death_screen)->exit_button = NULL;
 
     (*death_screen)->background_surface = SDL_CreateSurface(WINDOW_WIDTH, WINDOW_HEIGHT,
         SDL_PIXELFORMAT_RGBA8888);
@@ -64,15 +58,6 @@ bool initDeathScreen(DeathScreen** death_screen, SDL_Renderer* renderer) {
     }
     SDL_SetRenderDrawBlendMode((*death_screen)->background_renderer, SDL_BLENDMODE_BLEND);
 
-    (*death_screen)->background_texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA8888,
-        SDL_TEXTUREACCESS_STREAMING, WINDOW_WIDTH, WINDOW_HEIGHT);
-    if ((*death_screen)->background_texture == NULL) {
-        SDL_Log("Failed to initialize DeathScreen");
-        destroyDeathScreen(death_screen);
-        return false;
-    }
-    SDL_SetTextureBlendMode((*death_screen)->background_texture, SDL_BLENDMODE_BLEND);
-
     if (!setDeathScreenLabel(*death_screen)) {
         SDL_Log("Failed to initialize DeathScreen");
         destroyDeathScreen(death_screen);
@@ -84,6 +69,30 @@ bool initDeathScreen(DeathScreen** death_screen, SDL_Renderer* renderer) {
         return false;
     }
 
+    (*death_screen)->do_entrance_animation = false;
+    (*death_screen)->last_paint_time = 0;
+    (*death_screen)->screen_alpha = 0.0f;
+
+    (*death_screen)->last_points_1[0] = (SDL_FPoint) {.x = 0.0f, .y = 0.0f};
+    (*death_screen)->last_points_1[1] = (SDL_FPoint) {.x = WINDOW_WIDTH, .y = 0.0f};
+    (*death_screen)->last_points_1[2] = (SDL_FPoint) {.x = WINDOW_WIDTH, .y = WINDOW_HEIGHT};
+    (*death_screen)->last_points_1[3] = (SDL_FPoint) {.x = 0.0f, .y = WINDOW_HEIGHT};
+    (*death_screen)->last_points_2[0] = (SDL_FPoint) {.x = 0.0f, .y = 0.0f};
+    (*death_screen)->last_points_2[1] = (SDL_FPoint) {.x = WINDOW_WIDTH, .y = 0.0f};
+    (*death_screen)->last_points_2[2] = (SDL_FPoint) {.x = WINDOW_WIDTH, .y = WINDOW_HEIGHT};
+    (*death_screen)->last_points_2[3] = (SDL_FPoint) {.x = 0.0f, .y = WINDOW_HEIGHT};
+
+    return true;
+}
+
+bool setDeathScreenTextures(DeathScreen* death_screen, SDL_Renderer* renderer) {
+    death_screen->background_texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA8888,
+        SDL_TEXTUREACCESS_STREAMING, WINDOW_WIDTH, WINDOW_HEIGHT);
+    if (death_screen->background_texture == NULL) {
+        SDL_Log("Failed to initialize DeathScreen");
+        return false;
+    }
+    SDL_SetTextureBlendMode(death_screen->background_texture, SDL_BLENDMODE_BLEND);
     return true;
 }
 
@@ -264,8 +273,10 @@ void doExitAnimation(DeathScreen* death_screen) {
                 .x = death_screen->last_points_1[j].x,
                 .y = death_screen->last_points_1[j].y
             };
-            new_point.x = max(-50, min(WINDOW_WIDTH + 50, new_point.x + (float) (randInt() % 50) * x_direction));
-            new_point.y = max(-50, min(WINDOW_HEIGHT + 50, new_point.y + (float) (randInt() % 50) * y_direction));
+            float random = (float) (randInt() % 50);
+            new_point.x = max(-50, min(WINDOW_WIDTH + 50, new_point.x + random * x_direction));
+            random = (float) (randInt() % 50);
+            new_point.y = max(-50, min(WINDOW_HEIGHT + 50, new_point.y + random * y_direction));
             SDL_RenderLine(death_screen->background_renderer, new_point.x, new_point.y,
                 death_screen->last_points_1[j].x, death_screen->last_points_1[j].y);
             death_screen->last_points_1[j] = new_point;
@@ -366,22 +377,24 @@ void deathScreenMouseMoved(const DeathScreen* death_screen, SDL_FPoint mouse_pos
  */
 
 static void setLayer1NewPoint(SDL_FPoint* new_point, const uint8_t pt_index, const float direction) {
+    const float random1 = (float) (randInt() % 50);
+    const float random2 = (float) (randInt() % 50);
     switch (pt_index) {
         case 0:
-            new_point->x = max(-50, min(WINDOW_WIDTH + 50, new_point->x + (float) (randInt() % 50) * direction));
-            new_point->y = max(-50, min(WINDOW_HEIGHT + 50, new_point->y + (float) (randInt() % 50) * direction));
+            new_point->x = max(-50, min(WINDOW_WIDTH + 50, new_point->x + random1 * direction));
+            new_point->y = max(-50, min(WINDOW_HEIGHT + 50, new_point->y + random2 * direction));
             break;
         case 1:
-            new_point->x = max(-50, min(WINDOW_WIDTH + 50, new_point->x - (float) (randInt() % 50) * direction));
-            new_point->y = max(-50, min(WINDOW_HEIGHT + 50, new_point->y + (float) (randInt() % 50) * direction));
+            new_point->x = max(-50, min(WINDOW_WIDTH + 50, new_point->x - random1 * direction));
+            new_point->y = max(-50, min(WINDOW_HEIGHT + 50, new_point->y + random2 * direction));
             break;
         case 2:
-            new_point->x = max(-50, min(WINDOW_WIDTH + 50, new_point->x - (float) (randInt() % 50) * direction));
-            new_point->y = max(-50, min(WINDOW_HEIGHT + 50, new_point->y - (float) (randInt() % 50) * direction));
+            new_point->x = max(-50, min(WINDOW_WIDTH + 50, new_point->x - random1 * direction));
+            new_point->y = max(-50, min(WINDOW_HEIGHT + 50, new_point->y - random2 * direction));
             break;
         case 3:
-            new_point->x = max(-50, min(WINDOW_WIDTH + 50, new_point->x + (float) (randInt() % 50) * direction));
-            new_point->y = max(-50, min(WINDOW_HEIGHT + 50, new_point->y - (float) (randInt() % 50) * direction));
+            new_point->x = max(-50, min(WINDOW_WIDTH + 50, new_point->x + random1 * direction));
+            new_point->y = max(-50, min(WINDOW_HEIGHT + 50, new_point->y - random2 * direction));
             break;
         default:
             break;
@@ -391,28 +404,28 @@ static void setLayer1NewPoint(SDL_FPoint* new_point, const uint8_t pt_index, con
 static void setLayer2NewPoint(SDL_FPoint* new_point, const uint8_t pt_index, const float direction) {
     const float slope1 = (float) WINDOW_HEIGHT / WINDOW_WIDTH;
     const float slope2 = (float) -WINDOW_HEIGHT / WINDOW_WIDTH;
+    const float random1 = (float) (randInt() % 50);
+    const float random2 = (float) (randInt() % 50);
     switch (pt_index) {
         case 0:
-            new_point->x = max(0, min(WINDOW_WIDTH, new_point->x + (float) (randInt() % 50) * direction));
+            new_point->x = max(0, min(WINDOW_WIDTH, new_point->x + random1 * direction));
             new_point->y = max(slope1 * new_point->x - 50,
-                min(slope1 * new_point->x + 50, new_point->y + (float) (randInt() % 50) * direction));
+                min(slope1 * new_point->x + 50, new_point->y + random2 * direction));
             break;
         case 1:
-            new_point->x = max(0, min(WINDOW_WIDTH, new_point->x - (float) (randInt() % 50) * direction));
+            new_point->x = max(0, min(WINDOW_WIDTH, new_point->x - random1 * direction));
             new_point->y = max(slope2 * new_point->x + WINDOW_HEIGHT - 50,
-                min(slope2 * new_point->x + WINDOW_HEIGHT + 50,
-                new_point->y + (float) (randInt() % 50) * direction));
+                min(slope2 * new_point->x + WINDOW_HEIGHT + 50, new_point->y + random2 * direction));
             break;
         case 2:
-            new_point->x = max(0, min(WINDOW_WIDTH, new_point->x - (float) (randInt() % 50) * direction));
+            new_point->x = max(0, min(WINDOW_WIDTH, new_point->x - random1 * direction));
             new_point->y = max(slope1 * new_point->x - 50,
-                min(slope1 * new_point->x + 50, new_point->y - (float) (randInt() % 50) * direction));
+                min(slope1 * new_point->x + 50, new_point->y - random2 * direction));
             break;
         case 3:
-            new_point->x = max(0, min(WINDOW_WIDTH, new_point->x + (float) (randInt() % 50) * direction));
+            new_point->x = max(0, min(WINDOW_WIDTH, new_point->x + random1 * direction));
             new_point->y = max(slope2 * new_point->x + WINDOW_HEIGHT - 50,
-                min(slope2 * new_point->x + WINDOW_HEIGHT + 50,
-                new_point->y - (float) (randInt() % 50) * direction));
+                min(slope2 * new_point->x + WINDOW_HEIGHT + 50, new_point->y - random2 * direction));
             break;
         default:
             break;

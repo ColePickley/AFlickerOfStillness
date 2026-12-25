@@ -95,24 +95,23 @@ bool initGameScreen(GameScreen** game_screen, GameData* game_data) {
         return false;
     }
 
-    if (!initPlayerUIPainter(&(*game_screen)->ui_painter, game_data)) {
-        SDL_Log("Failed to initialize GameScreen");
-        destroyGameScreen(game_screen);
-        return false;
-    }
-    if (!initCheckpointPainter(&(*game_screen)->checkpoint_painter)) {
-        SDL_Log("Failed to initialize GameScreen");
-        destroyGameScreen(game_screen);
-        return false;
-    }
-
-    (*game_screen)->bob_down = false;
-    (*game_screen)->last_paint_time = 0;
-
-    const SDL_Color default_color = {.r = 0, .g = 0, .b = 0, .a = 255};
     for (int i = 0; i < MAX_NUM_MAP_TEXTURES; i++) {
         (*game_screen)->map_surfaces[i] = NULL;
         (*game_screen)->map_textures[i] = NULL;
+        (*game_screen)->map_color_textures[i] = NULL;
+    }
+    for (int i = 0; i < MAX_NUM_ENTITY_TEXTURES; i++) {
+        (*game_screen)->entity_surfaces[i] = NULL;
+        (*game_screen)->entity_textures[i] = NULL;
+    }
+    (*game_screen)->sky_surface = NULL;
+    (*game_screen)->sky_texture = NULL;
+
+    (*game_screen)->ui_painter = NULL;
+    (*game_screen)->checkpoint_painter = NULL;
+
+    const SDL_Color default_color = {.r = 0, .g = 0, .b = 0, .a = 255};
+    for (int i = 0; i < MAX_NUM_MAP_TEXTURES; i++) {
         (*game_screen)->map_color_textures[i] = malloc(sizeof(ColorTexture));
         if ((*game_screen)->map_color_textures[i] == NULL) {
             SDL_Log("Failed to allocate ColorTexture");
@@ -126,12 +125,17 @@ bool initGameScreen(GameScreen** game_screen, GameData* game_data) {
             }
         }
     }
-    for (int i = 0; i < MAX_NUM_ENTITY_TEXTURES; i++) {
-        (*game_screen)->entity_surfaces[i] = NULL;
-        (*game_screen)->entity_textures[i] = NULL;
+
+    if (!initPlayerUIPainter(&(*game_screen)->ui_painter, game_data)) {
+        SDL_Log("Failed to initialize GameScreen");
+        destroyGameScreen(game_screen);
+        return false;
     }
-    (*game_screen)->sky_surface = NULL;
-    (*game_screen)->sky_texture = NULL;
+    if (!initCheckpointPainter(&(*game_screen)->checkpoint_painter)) {
+        SDL_Log("Failed to initialize GameScreen");
+        destroyGameScreen(game_screen);
+        return false;
+    }
 
     (*game_screen)->num_map_textures = setMapSurfaces(*game_screen);
     if ((*game_screen)->num_map_textures == 0) {
@@ -146,12 +150,16 @@ bool initGameScreen(GameScreen** game_screen, GameData* game_data) {
         destroyGameScreen(game_screen);
         return false;
     }
-    (*game_screen)->view_bob_state = MAX_WALKING_VIEW_BOB / 2.0f;
     if (!setSkySurface(*game_screen, game_data->sky_texture_index)) {
         SDL_Log("Failed to initialize Game Screen");
         destroyGameScreen(game_screen);
         return false;
     }
+
+    (*game_screen)->bob_down = false;
+    (*game_screen)->last_paint_time = 0;
+    (*game_screen)->view_bob_state = MAX_WALKING_VIEW_BOB / 2.0f;
+
     return true;
 }
 
@@ -161,7 +169,14 @@ bool setGameScreenTextures(GameScreen* game_screen, SDL_Renderer* renderer) {
         SDL_Texture* texture = SDL_CreateTextureFromSurface(renderer, game_screen->map_surfaces[i]);
         if (!texture) {
             SDL_Log("Failed to create texture: %s", SDL_GetError());
-            destroyGameScreen(&game_screen);
+            for (int j = 0; j < i; j++) {
+                SDL_DestroyTexture(game_screen->map_textures[j]);
+                game_screen->map_textures[j] = NULL;
+            }
+            for (int j = i; j < game_screen->num_map_textures; j++) {
+                SDL_DestroySurface(game_screen->map_surfaces[j]);
+                game_screen->map_surfaces[j] = NULL;
+            }
             return false;
         }
         SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
@@ -175,7 +190,14 @@ bool setGameScreenTextures(GameScreen* game_screen, SDL_Renderer* renderer) {
         SDL_Texture* texture = SDL_CreateTextureFromSurface(renderer, game_screen->entity_surfaces[i]);
         if (!texture) {
             SDL_Log("Failed to create texture: %s", SDL_GetError());
-            destroyGameScreen(&game_screen);
+            for (int j = 0; j < i; j++) {
+                SDL_DestroyTexture(game_screen->entity_textures[j]);
+                game_screen->entity_textures[j] = NULL;
+            }
+            for (int j = i; j < game_screen->num_entity_textures; j++) {
+                SDL_DestroySurface(game_screen->entity_surfaces[j]);
+                game_screen->entity_surfaces[j] = NULL;
+            }
             return false;
         }
         SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
@@ -188,7 +210,8 @@ bool setGameScreenTextures(GameScreen* game_screen, SDL_Renderer* renderer) {
     SDL_Texture* texture = SDL_CreateTextureFromSurface(renderer, game_screen->sky_surface);
     if (!texture) {
         SDL_Log("Failed to create texture: %s", SDL_GetError());
-        destroyGameScreen(&game_screen);
+        SDL_DestroySurface(game_screen->sky_surface);
+        game_screen->sky_surface = NULL;
         return false;
     }
     SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
@@ -199,14 +222,13 @@ bool setGameScreenTextures(GameScreen* game_screen, SDL_Renderer* renderer) {
     // set player UI painter textures
     if (!setPlayerUIPainterTextures(game_screen->ui_painter, renderer)) {
         SDL_Log("Failed to set player UI painter textures\n");
-        destroyGameScreen(&game_screen);
         return false;
     }
     return true;
 }
 
 void destroyGameScreen(GameScreen** game_screen) {
-    if (*game_screen == NULL) return;
+    if (game_screen == NULL || *game_screen == NULL) return;
     for (int i = 0; i < MAX_NUM_MAP_TEXTURES; i++) {
         if ((*game_screen)->map_textures[i] != NULL) {
             SDL_DestroyTexture((*game_screen)->map_textures[i]);
